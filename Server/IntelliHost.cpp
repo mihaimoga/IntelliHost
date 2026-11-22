@@ -48,6 +48,7 @@ IntelliHost. If not, see <http://www.opensource.org/licenses/gpl-3.0.html>*/
 #include "../Client/SHA256.h"
 #include "../Client/SocketSTL.h"
 #include "../Client/tinyxml2.h"
+#include "IntelliData.h"
 
 #define STX 0x02  // Start of Text - marks the beginning of a data packet
 #define ETX 0x03  // End of Text - marks the end of a data packet
