@@ -27,4 +27,51 @@ IntelliHost. If not, see <http://www.opensource.org/licenses/gpl-3.0.html>*/
 #include <iostream>
 #include <string>
 
+/**
+ * @brief Thin RAII wrapper around a single MySQL/MariaDB client connection.
+ *
+ * The connection is released automatically on destruction. Instances own a raw
+ * MYSQL handle, so they are not safe to share between threads without
+ * external synchronization.
+ */
+class CDatabaseSTL {
+public:
+    // Constructors / Destructors
+
+    /** @brief Creates a disconnected database object. */
+    CDatabaseSTL() noexcept;
+
+    /** @brief Closes the connection, if any. */
+    ~CDatabaseSTL() noexcept;
+
+    /** @brief Closes the connection (if open) and resets the connected state. Safe to call repeatedly. */
+    void Close() noexcept;
+
+	// Attributes
+
+    /** @return true if a connection was successfully established and not yet closed. */
+    [[nodiscard]] bool IsConnected() const noexcept;
+
+    // Methods
+
+    /**
+     * @brief Opens a connection to a MySQL/MariaDB server.
+     *
+     * Errors are reported on std::cerr; on failure the object is left disconnected.
+     *
+     * @param strHostName Server host name or IP address.
+     * @param strHostPort Server TCP port as a decimal string (must be numeric).
+     * @param strUser     User name used to authenticate.
+     * @param strPassword Password used to authenticate.
+     * @param strDatabase Default database (schema) to select.
+     * @return true on success, false if initialization or connection failed.
+     */
+    bool Connect(const std::string& strHostName, const std::string& strHostPort, const std::string& strUser, const std::string& strPassword, const std::string& strDatabase) noexcept;
+
+protected:
+    // Member variables
+    MYSQL* _pConnection;  ///< Native client handle; nullptr when not allocated.
+    bool _bIsConnected;   ///< true only after a successful Connect().
+};
+
 #endif // INTELLIDATA_H
