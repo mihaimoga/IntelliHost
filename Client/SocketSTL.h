@@ -190,6 +190,7 @@ public:
 	[[nodiscard]] String GetBindAddress() const { return _sBindAddress; };
 
 	// Methods
+
 	CSocketSTL& operator=(const CSocketSTL&) = delete;
 	CSocketSTL& operator=(CSocketSTL&&) = delete;
 
