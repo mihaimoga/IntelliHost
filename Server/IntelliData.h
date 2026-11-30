@@ -33,6 +33,35 @@ IntelliHost. If not, see <http://www.opensource.org/licenses/gpl-3.0.html>*/
 #include <string>
 
 /**
+ * @brief Exception type carrying a MySQL/MariaDB error code.
+ */
+class CMysqlException : public std::exception
+{
+public:
+    // Constructors / Destructors
+
+    /**
+     * @brief Creates an exception for the given error code.
+     * @param nError MySQL error code (e.g. from mysql_errno()).
+     */
+    CMysqlException(int nError) noexcept;
+
+    // Methods
+
+    /**
+     * @brief Retrieves the last error message reported by the client library.
+     *
+     * @param strError    Receives the error message text.
+     * @param pConnection Connection to query; nullptr is passed through to mysql_error().
+     * @return Always true.
+     */
+    static bool GetErrorMessage(std::string& strError, MYSQL* pConnection = nullptr);
+
+    // Data members
+    int _nError; ///< MySQL error code associated with this exception.
+};
+
+/**
  * @brief Thin RAII wrapper around a single MySQL/MariaDB client connection.
  *
  * The connection is released automatically on destruction. Instances own a raw

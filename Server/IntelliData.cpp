@@ -20,6 +20,19 @@ IntelliHost. If not, see <http://www.opensource.org/licenses/gpl-3.0.html>*/
 
 #include "IntelliData.h"
 
+
+/** @copydoc CMysqlException::CMysqlException(int) */
+CMysqlException::CMysqlException(int nError) noexcept : _nError{ nError }
+{
+}
+
+/** @copydoc CMysqlException::GetErrorMessage() */
+bool CMysqlException::GetErrorMessage(std::string& strError, MYSQL* pConnection) {
+    // mysql_error returns an empty string when no error is pending
+    strError = mysql_error(pConnection);
+    return true;
+}
+
 /** @copydoc CDatabaseSTL::CDatabaseSTL() */
 CDatabaseSTL::CDatabaseSTL() noexcept
 {
