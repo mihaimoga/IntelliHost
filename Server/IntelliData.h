@@ -51,10 +51,12 @@ public:
     /**
      * @brief Retrieves the error message captured at construction time.
      *
+     * Does not modify the exception, so it can be called on a const object.
+     *
      * @param strError Receives the error message text (empty if none was captured).
      * @return Always true.
      */
-    bool GetErrorMessage(std::string& strError);
+    bool GetErrorMessage(std::string& strError) const;
 
     // Data members
     std::string _strError; ///< Error text captured from the client library.
@@ -100,16 +102,20 @@ public:
     /**
      * @brief Opens a connection to a MySQL/MariaDB server.
      *
-     * Errors are reported on std::cerr; on failure the object is left disconnected.
+     * A failed mysql_init() is reported on std::cerr and returns false; a failed
+     * mysql_real_connect() is reported by throwing CMysqlException.
      *
      * @param strHostName Server host name or IP address.
      * @param strHostPort Server TCP port as a decimal string (must be numeric).
      * @param strUser     User name used to authenticate.
      * @param strPassword Password used to authenticate.
      * @param strDatabase Default database (schema) to select.
-     * @return true on success, false if initialization or connection failed.
+     * @return true on success, false if mysql_init failed.
+     * @throws CMysqlException if the connection attempt fails.
+     * @throws std::invalid_argument if strHostPort is not numeric.
+     * @throws std::out_of_range if strHostPort does not fit in an int.
      */
-    bool Connect(const std::string& strHostName, const std::string& strHostPort, const std::string& strUser, const std::string& strPassword, const std::string& strDatabase) noexcept;
+    bool Connect(const std::string& strHostName, const std::string& strHostPort, const std::string& strUser, const std::string& strPassword, const std::string& strDatabase);
 
 protected:
     // Member variables

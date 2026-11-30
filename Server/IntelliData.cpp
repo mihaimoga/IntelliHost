@@ -32,7 +32,7 @@ CMysqlException::CMysqlException(MYSQL* pConnection) noexcept
 }
 
 /** @copydoc CMysqlException::GetErrorMessage() */
-bool CMysqlException::GetErrorMessage(std::string& strError) {
+bool CMysqlException::GetErrorMessage(std::string& strError) const {
     // Hand back the message captured in the constructor (empty if none)
     strError = _strError;
     return true;
@@ -108,10 +108,9 @@ std::string CDatabaseSTL::GetVersion() const noexcept
 
 /**
  * @copydoc CDatabaseSTL::Connect()
- * @note std::stoi throws on a non-numeric port; since this function is noexcept,
- *       that would call std::terminate, so callers must pass a valid port.
+ * @note std::stoi may throw on an invalid port; the exception propagates to the caller.
  */
-bool CDatabaseSTL::Connect(const std::string &strHostName, const std::string &strHostPort, const std::string &strUser, const std::string &strPassword, const std::string &strDatabase) noexcept
+bool CDatabaseSTL::Connect(const std::string &strHostName, const std::string &strHostPort, const std::string &strUser, const std::string &strPassword, const std::string &strDatabase)
 {
     // Allocate and initialize the native MYSQL handle
     if ((_pConnection = mysql_init(nullptr)) == nullptr)
@@ -123,9 +122,9 @@ bool CDatabaseSTL::Connect(const std::string &strHostName, const std::string &st
     if (mysql_real_connect(_pConnection, strHostName.c_str(), strUser.c_str(), strPassword.c_str(),
             strDatabase.c_str(), static_cast<unsigned int>(std::stoi(strHostPort)), nullptr, 0) == nullptr)
     {
-        std::cerr << "MySQL Error: " << mysql_error(_pConnection) << std::endl;
-        Close(); // Free the handle so the object stays in a clean disconnected state
-        return false;
+        // Throw by value: the exception copies the message before the handle can be released.
+        // Note: _pConnection is left allocated; Close() (or the destructor) must free it.
+        throw CMysqlException(_pConnection);
     }
     std::cout << "Connected to MySQL database " << strHostName << ":" << strHostPort << "/" << strDatabase << std::endl;
     _bIsConnected = true;
