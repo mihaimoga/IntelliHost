@@ -41,6 +41,7 @@ void CDatabaseSTL::Close() noexcept
     // Only release the handle if one was allocated
     if (_pConnection != nullptr) {
         mysql_close(_pConnection);
+        std::cout << "Disconnected from MySQL database" << std::endl;
         _pConnection = nullptr;
         _bIsConnected = false;
     }
@@ -49,6 +50,7 @@ void CDatabaseSTL::Close() noexcept
 /** @copydoc CDatabaseSTL::IsConnected() */
 bool CDatabaseSTL::IsConnected() const noexcept
 {
+    // Cheap accessor: no server round trip is performed
     return _bIsConnected;
 }
 
@@ -107,7 +109,12 @@ bool CDatabaseSTL::Connect(const std::string &strHostName, const std::string &st
         Close(); // Free the handle so the object stays in a clean disconnected state
         return false;
     }
-    std::cout << "Connected to " << strHostName << ":" << strHostPort << "/" << strDatabase << std::endl;
+    std::cout << "Connected to MySQL database " << strHostName << ":" << strHostPort << "/" << strDatabase << std::endl;
     _bIsConnected = true;
+
+    // Cache the server version for later use
+    _strVersion = GetVersion();
+
+    // Report the connection state to the caller
     return _bIsConnected;
 }
