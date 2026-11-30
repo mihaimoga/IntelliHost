@@ -13,11 +13,17 @@ or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more
 You should have received a copy of the GNU General Public License along with
 IntelliHost. If not, see <http://www.opensource.org/licenses/gpl-3.0.html>*/
 
+/**
+ * @file IntelliData.cpp
+ * @brief Implementation of CDatabaseSTL, a thin MySQL/MariaDB connection wrapper.
+ */
+
 #include "IntelliData.h"
 
 /** @copydoc CDatabaseSTL::CDatabaseSTL() */
 CDatabaseSTL::CDatabaseSTL() noexcept
 {
+    // Start disconnected with no native handle allocated
     _pConnection = nullptr;
     _bIsConnected = false;
 }
@@ -44,6 +50,40 @@ void CDatabaseSTL::Close() noexcept
 bool CDatabaseSTL::IsConnected() const noexcept
 {
     return _bIsConnected;
+}
+
+/** @copydoc CDatabaseSTL::GetVersion() */
+std::string CDatabaseSTL::GetVersion() const noexcept
+{
+    std::string strVersion;
+    if (_bIsConnected)
+    {
+        // Ask the server for its version; errors are reported but not thrown
+        if (mysql_query(_pConnection, "SELECT VERSION()") != 0)
+        {
+            std::cerr << "MySQL Error: " << mysql_error(_pConnection) << std::endl;
+        }
+        // Fetch the full result set from the server into client memory
+        else if (MYSQL_RES* pResult = mysql_store_result(_pConnection))
+        {
+            while (MYSQL_ROW pRow = mysql_fetch_row(pResult))
+            {
+                // A NULL column is shown as the literal "NULL"
+                strVersion = pRow[0] ? pRow[0] : "NULL";
+                std::cout << "Server version: " << strVersion << std::endl;
+            }
+            mysql_free_result(pResult); // Result sets must always be freed
+        }
+        else
+        {
+            // mysql_store_result returned NULL: error or statement without result set
+            std::cerr << "MySQL Error: " << mysql_error(_pConnection) << std::endl;
+        }
+    }
+
+    // Client library version is available even if the query failed
+    std::cout << "Client version: " << mysql_get_client_info() << std::endl;
+    return strVersion;
 }
 
 /**

@@ -13,6 +13,11 @@ or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more
 You should have received a copy of the GNU General Public License along with
 IntelliHost. If not, see <http://www.opensource.org/licenses/gpl-3.0.html>*/
 
+/**
+ * @file IntelliData.h
+ * @brief Declaration of CDatabaseSTL, a thin MySQL/MariaDB connection wrapper.
+ */
+
 #ifndef INTELLIDATA_H
 #define INTELLIDATA_H
 
@@ -51,6 +56,16 @@ public:
 
     /** @return true if a connection was successfully established and not yet closed. */
     [[nodiscard]] bool IsConnected() const noexcept;
+
+    /**
+     * @brief Queries the server version using "SELECT VERSION()".
+     *
+     * Also prints the server and client library versions to std::cout.
+     * Returns an empty string (and logs an error) if not connected.
+     *
+     * @return The server version string, or an empty string if the query failed.
+     */
+    [[nodiscard]] std::string GetVersion() const noexcept;
 
     // Methods
 
