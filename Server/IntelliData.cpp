@@ -21,15 +21,20 @@ IntelliHost. If not, see <http://www.opensource.org/licenses/gpl-3.0.html>*/
 #include "IntelliData.h"
 
 
-/** @copydoc CMysqlException::CMysqlException(int) */
-CMysqlException::CMysqlException(int nError) noexcept : _nError{ nError }
+/** @copydoc CMysqlException::CMysqlException(MYSQL*) */
+CMysqlException::CMysqlException(MYSQL* pConnection) noexcept
 {
+    // Capture the message now: the connection may be closed before it is read
+    if (pConnection != nullptr)
+    {
+        _strError = mysql_error(pConnection);
+    }
 }
 
 /** @copydoc CMysqlException::GetErrorMessage() */
-bool CMysqlException::GetErrorMessage(std::string& strError, MYSQL* pConnection) {
-    // mysql_error returns an empty string when no error is pending
-    strError = mysql_error(pConnection);
+bool CMysqlException::GetErrorMessage(std::string& strError) {
+    // Hand back the message captured in the constructor (empty if none)
+    strError = _strError;
     return true;
 }
 
@@ -51,7 +56,7 @@ CDatabaseSTL::~CDatabaseSTL() noexcept
 /** @copydoc CDatabaseSTL::Close() */
 void CDatabaseSTL::Close() noexcept
 {
-    // Only release the handle if one was allocated
+    // Only release the handle if one was allocated; this makes repeated calls safe
     if (_pConnection != nullptr) {
         mysql_close(_pConnection);
         std::cout << "Disconnected from MySQL database" << std::endl;
@@ -70,7 +75,7 @@ bool CDatabaseSTL::IsConnected() const noexcept
 /** @copydoc CDatabaseSTL::GetVersion() */
 std::string CDatabaseSTL::GetVersion() const noexcept
 {
-    std::string strVersion;
+    std::string strVersion; // Stays empty if the query fails or we are not connected
     if (_bIsConnected)
     {
         // Ask the server for its version; errors are reported but not thrown

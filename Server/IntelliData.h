@@ -41,24 +41,23 @@ public:
     // Constructors / Destructors
 
     /**
-     * @brief Creates an exception for the given error code.
-     * @param nError MySQL error code (e.g. from mysql_errno()).
+     * @brief Creates an exception capturing the pending error of a connection.
+     * @param pConnection Connection to query via mysql_error(); if nullptr, the message stays empty.
      */
-    CMysqlException(int nError) noexcept;
+    CMysqlException(MYSQL* pConnection = nullptr) noexcept;
 
     // Methods
 
     /**
-     * @brief Retrieves the last error message reported by the client library.
+     * @brief Retrieves the error message captured at construction time.
      *
-     * @param strError    Receives the error message text.
-     * @param pConnection Connection to query; nullptr is passed through to mysql_error().
+     * @param strError Receives the error message text (empty if none was captured).
      * @return Always true.
      */
-    static bool GetErrorMessage(std::string& strError, MYSQL* pConnection = nullptr);
+    bool GetErrorMessage(std::string& strError);
 
     // Data members
-    int _nError; ///< MySQL error code associated with this exception.
+    std::string _strError; ///< Error text captured from the client library.
 };
 
 /**
@@ -81,7 +80,7 @@ public:
     /** @brief Closes the connection (if open) and resets the connected state. Safe to call repeatedly. */
     void Close() noexcept;
 
-	// Attributes
+    // Attributes
 
     /** @return true if a connection was successfully established and not yet closed. */
     [[nodiscard]] bool IsConnected() const noexcept;
