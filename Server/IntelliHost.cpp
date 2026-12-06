@@ -99,6 +99,7 @@ namespace {
     /// @param[out] strUsername Database user name.
     /// @param[out] strPassword Database password.
     /// @return true on success, false if the file is missing or malformed.
+    /// @throws std::bad_alloc if a string cannot be allocated; parse errors are reported through strError instead.
     bool LoadMachineFromConfiguration(std::string& strError, std::string& strServerPort, std::string& strHostName, std::string& strHostPort, std::string& strDatabase, std::string& strUsername, std::string& strPassword)
     {
         // The configuration file is read from the current working directory
@@ -205,6 +206,7 @@ namespace {
 	/// @param ReceiveENQ true to wait for ENQ first and answer it with ACK.
 	/// @param ReceiveEOT true to wait for EOT after the packet.
 	/// @return true if a valid packet was received and acknowledged, false otherwise.
+	/// @throws Nothing from socket failures: CSocketException is caught, logged and reported as false.
 	bool ReadBuffer(CSocketSTL& pApplicationSocket, unsigned char* pBuffer, int& nLength, const bool ReceiveENQ, const bool ReceiveEOT)
 	{
 		// Verdict sent back to the peer; stays ACK unless a packet fails the LRC check
@@ -289,6 +291,7 @@ namespace {
 	/// @param SendEOT true to send EOT after the packet.
 	/// @return true if the peer acknowledged the packet; false on NAK after all retries,
 	/// a missing ACK, a short send/receive or a socket error.
+	/// @throws Nothing from socket failures: CSocketException is caught, logged and reported as false.
 	bool WriteBuffer(CSocketSTL& pApplicationSocket, const unsigned char* pBuffer, const int nLength, const bool SendENQ, const bool SendEOT)
 	{
 		// Last answer from the peer (ACK or NAK) and the outgoing packet buffer
@@ -402,6 +405,7 @@ namespace {
     /// @param strMachineID The machine name sent by the client.
     /// @param strDateTime The UTC date and time sent by the client.
     /// @return A fixed-length token: 64 lowercase hexadecimal characters (256 bits).
+    /// @throws std::exception if std::random_device cannot obtain entropy from the OS (not caught here).
     std::string GenerateTokenID(const std::string& strUserID, const std::string& strMachineID, const std::string& strDateTime)
     {
         // Fresh random key for every token; std::random_device draws from the OS entropy source
@@ -431,6 +435,7 @@ namespace {
 	/// @param strTokenID The token to store.
 	/// @return true if the statement ran (or the connection is closed); false if the
 	/// insert failed, e.g. because the user already has a row.
+	/// @throws Nothing: CMysqlException is caught and reported as false.
 	bool InsertToken(const CDatabaseSTL& pDatabase, const std::string& strUserID, const std::string& strComputerID, const std::string& strTokenID)
 	{
 		try
@@ -440,11 +445,12 @@ namespace {
 			if (pDatabase.ExecuteStatement(strQuery))
 				return true;
 		}
+		// A failed insert (e.g. duplicate user_id) is not fatal: the caller falls back to UpdateToken
 		catch (CMysqlException& ex)
 		{
 			return false;
 		}
-		return true;
+		return false;
 	}
 
 	/// @brief Replaces the machine and token stored for an existing user.
@@ -454,11 +460,13 @@ namespace {
 	/// @param strComputerID The new machine name.
 	/// @param strTokenID The new token.
 	/// @return true if the statement ran (or the connection is closed); false on a database error.
+	/// @throws Nothing: CMysqlException is caught and reported as false.
 	bool UpdateToken(const CDatabaseSTL& pDatabase, const std::string& strUserID, const std::string& strComputerID, const std::string& strTokenID)
 	{
 		try
 		{
-			const std::string strQuery = "UPDATE `username` SET `computer_id` = '" + strComputerID + "', `token` = '" + strTokenID + "' WHERE `user_id` = '" + strUserID + "';";
+			// The row is located by user_id; last_updated is not touched here
+			const std::string strQuery = "UPDATE `username` SET `computer_id` = '" + strComputerID + "', `last_updated` = NOW(), `token` = '" + strTokenID + "' WHERE `user_id` = '" + strUserID + "';";
 			if (pDatabase.ExecuteStatement(strQuery))
 				return true;
 		}
@@ -466,7 +474,7 @@ namespace {
 		{
 			return false;
 		}
-		return true;
+		return false;
 	}
 
 	/// @brief Persists a token for a user, creating or updating the row as needed.
@@ -479,6 +487,7 @@ namespace {
 	/// @param strTokenID The token to store.
 	/// @return true on success; false if both the insert and the update fail or the
 	/// database connection cannot be established.
+	/// @throws Nothing: CMysqlException is caught, logged and reported as false.
 	bool WriteToken(const std::string& strUserID, const std::string& strComputerID, const std::string& strTokenID)
 	{
 		try
@@ -491,6 +500,7 @@ namespace {
 				if (!InsertToken(pDatabase, strUserID, strComputerID, strTokenID))
 					if (!UpdateToken(pDatabase, strUserID, strComputerID, strTokenID))
 						return false;
+				return true;
 			}
 		}
 		// Database failures are logged and reported as false
@@ -501,7 +511,7 @@ namespace {
 			std::cerr << "MySQL Error: " << strError << std::endl;
 			return false;
 		}
-		return true;
+		return false;
 	}
 
     /// @brief Number of client connections currently being served.
@@ -519,11 +529,15 @@ namespace {
     /// The sequence stops silently at the first step that fails.
     ///
     /// @param pSocket The accepted connection; ownership is transferred to this function.
+    /// @throws std::exception any non-socket exception (e.g. from GenerateTokenID) is not caught
+    /// and, on a detached thread, terminates the process; CSocketException is caught and logged.
     void HandleClient(std::unique_ptr<CSocketSTL> pSocket)
     {
         // Alias for readability; pSocket keeps ownership and closes the socket when this function returns
         CSocketSTL& objSocket = *pSocket;
+        // Track the connection for the lifetime of this session; decremented at the end of the function
         ++g_nActiveClients;
+        // Peer address is kept outside the try block so the disconnect can be logged after an error
         CSocketSTL::String strPeerAddress;
         UINT nPeerPort = 0;
         try
@@ -590,6 +604,7 @@ namespace {
         										std::string strTokenID = GenerateTokenID(strUserID, strMachineID, strDateTime);
         										if (strTokenID.empty() || !WriteToken(strUserID, strMachineID, strTokenID))
         										{
+        											// Persisting failed: overwrite the token with '#' so a token that was never stored is not usable
         											std::fill_n(strTokenID.begin(), strTokenID.length(), '#');
         											std::cerr << "Failed to write token to database" << std::endl;
         										}
@@ -647,8 +662,11 @@ namespace {
 /// @param nArgc The number of arguments (unused).
 /// @param ppszArgv The argument vector (unused).
 /// @return EXIT_FAILURE on a configuration or socket error.
+/// @throws Nothing: CSocketException and std::exception (e.g. std::invalid_argument or
+/// std::out_of_range from std::stoul for a bad ServerPort) are caught and turned into EXIT_FAILURE.
 int main(const int /* nArgc */, char* /* ppszArgv */[])
 {
+    // Read the settings into the globals shared with the client threads; abort if any is missing
     std::string strError;
     if (!LoadMachineFromConfiguration(strError, g_strServerPort, g_strHostName, g_strHostPort, g_strDatabase, g_strUsername, g_strPassword))
     {
