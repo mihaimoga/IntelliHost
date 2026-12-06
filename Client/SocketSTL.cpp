@@ -227,7 +227,7 @@ namespace
  * Default constructor. Holds no socket and ensures the socket subsystem
  * (Winsock on Windows) is initialized.
  */
-CSocketSTL::CSocketSTL() noexcept : _hSocket{ INVALID_SOCKET }
+CSocketSTL::CSocketSTL() noexcept : m_hSocket{ INVALID_SOCKET }
 {
 	EnsureSocketsInitialized();
 }
@@ -237,7 +237,7 @@ CSocketSTL::CSocketSTL() noexcept : _hSocket{ INVALID_SOCKET }
  */
 CSocketSTL::~CSocketSTL() noexcept
 {
-	if (_hSocket != INVALID_SOCKET)
+	if (m_hSocket != INVALID_SOCKET)
 		Close();
 }
 
@@ -247,14 +247,14 @@ CSocketSTL::~CSocketSTL() noexcept
 void CSocketSTL::Close() noexcept
 {
 	// Reset the handle afterwards so repeated calls are harmless
-	if (_hSocket != INVALID_SOCKET)
+	if (m_hSocket != INVALID_SOCKET)
 	{
 #if defined(_WIN32)
-		closesocket(_hSocket);
+		closesocket(m_hSocket);
 #else
-		close(_hSocket);
+		close(m_hSocket);
 #endif
-		_hSocket = INVALID_SOCKET;
+		m_hSocket = INVALID_SOCKET;
 	}
 }
 
@@ -266,9 +266,9 @@ void CSocketSTL::Close() noexcept
 void CSocketSTL::Attach(SOCKET hSocket) noexcept
 {
 	// Release any socket we already own before taking the new one
-	if (_hSocket != INVALID_SOCKET)
+	if (m_hSocket != INVALID_SOCKET)
 		Close();
-	_hSocket = hSocket;
+	m_hSocket = hSocket;
 }
 
 /**
@@ -279,8 +279,8 @@ void CSocketSTL::Attach(SOCKET hSocket) noexcept
 SOCKET CSocketSTL::Detach() noexcept
 {
 	// Hand the handle to the caller without closing it
-	const SOCKET hNewSocket{ _hSocket };
-	_hSocket = INVALID_SOCKET;
+	const SOCKET hNewSocket{ m_hSocket };
+	m_hSocket = INVALID_SOCKET;
 	return hNewSocket;
 }
 
@@ -332,7 +332,7 @@ void CSocketSTL::GetPeerName(SOCKADDR* pSockAddr, int* pSockAddrLen) const
 {
 	// Use the platform's length type, then copy the result back as int
 	SockLen nLen{ static_cast<SockLen>(*pSockAddrLen) };
-	if (getpeername(_hSocket, pSockAddr, &nLen) != 0)
+	if (getpeername(m_hSocket, pSockAddr, &nLen) != 0)
 		throw CSocketException(LastSocketError());
 	*pSockAddrLen = static_cast<int>(nLen);
 }
@@ -348,7 +348,7 @@ void CSocketSTL::GetSockName(SOCKADDR* pSockAddr, int* pSockAddrLen) const
 {
 	SockLen nLen{ static_cast<SockLen>(*pSockAddrLen) };
 	// The kernel updates nLen with the real address size
-	if (getsockname(_hSocket, pSockAddr, &nLen) != 0)
+	if (getsockname(m_hSocket, pSockAddr, &nLen) != 0)
 		throw CSocketException(LastSocketError());
 	*pSockAddrLen = static_cast<int>(nLen);
 }
@@ -365,7 +365,7 @@ void CSocketSTL::GetSockName(SOCKADDR* pSockAddr, int* pSockAddrLen) const
 void CSocketSTL::SetSockOpt(int nOptionName, const void* pOptionValue, int nOptionLen, int nLevel) const
 {
 	// Winsock takes the option value as const char*
-	if (setsockopt(_hSocket, nLevel, nOptionName, static_cast<const char*>(pOptionValue), static_cast<SockLen>(nOptionLen)) != 0)
+	if (setsockopt(m_hSocket, nLevel, nOptionName, static_cast<const char*>(pOptionValue), static_cast<SockLen>(nOptionLen)) != 0)
 		throw CSocketException(LastSocketError());
 }
 
@@ -381,7 +381,7 @@ void CSocketSTL::SetSockOpt(int nOptionName, const void* pOptionValue, int nOpti
 void CSocketSTL::GetSockOpt(int nOptionName, void* pOptionValue, int* pOptionLen, int nLevel) const
 {
 	SockLen nLen{ static_cast<SockLen>(*pOptionLen) }; // in: buffer size, out: bytes written
-	if (getsockopt(_hSocket, nLevel, nOptionName, static_cast<char*>(pOptionValue), &nLen) != 0)
+	if (getsockopt(m_hSocket, nLevel, nOptionName, static_cast<char*>(pOptionValue), &nLen) != 0)
 		throw CSocketException(LastSocketError());
 	*pOptionLen = static_cast<int>(nLen);
 }
@@ -391,7 +391,7 @@ void CSocketSTL::GetSockOpt(int nOptionName, void* pOptionValue, int* pOptionLen
  */
 bool CSocketSTL::IsCreated() const noexcept
 {
-	return (_hSocket != INVALID_SOCKET);
+	return (m_hSocket != INVALID_SOCKET);
 }
 
 /**
@@ -403,7 +403,7 @@ bool CSocketSTL::IsCreated() const noexcept
  */
 bool CSocketSTL::IsReadible(const DWORD dwTimeout) const
 {
-	return PollSocket(_hSocket, POLLIN, dwTimeout); // POLLIN: data (or a pending connection) is available
+	return PollSocket(m_hSocket, POLLIN, dwTimeout); // POLLIN: data (or a pending connection) is available
 }
 
 /**
@@ -415,7 +415,7 @@ bool CSocketSTL::IsReadible(const DWORD dwTimeout) const
  */
 bool CSocketSTL::IsWritable(const DWORD dwTimeout) const
 {
-	return PollSocket(_hSocket, POLLOUT, dwTimeout); // POLLOUT: a send will not block
+	return PollSocket(m_hSocket, POLLOUT, dwTimeout); // POLLOUT: a send will not block
 }
 
 
@@ -443,9 +443,9 @@ void CSocketSTL::Create(bool bUDP, bool bIPv6)
 void CSocketSTL::Create(const int nSocketType, const int nProtocolType, const int nAddressFormat)
 {
 	// Note: overwrites _hSocket without closing a previous handle
-	_hSocket = ::socket(nAddressFormat, nSocketType, nProtocolType);
+	m_hSocket = ::socket(nAddressFormat, nSocketType, nProtocolType);
 	// INVALID_SOCKET means the OS refused to create the socket (e.g. descriptor limit reached)
-	if (_hSocket == INVALID_SOCKET)
+	if (m_hSocket == INVALID_SOCKET)
 		throw CSocketException(LastSocketError());
 }
 
@@ -470,34 +470,34 @@ void CSocketSTL::Connect(const SOCKADDR* pSockAddr, const int nSockAddrLen) cons
 		);
 
 #if defined(_WIN32)
-	if (::connect(_hSocket, pSockAddr, nSockAddrLen) == SOCKET_ERROR)
+	if (::connect(m_hSocket, pSockAddr, nSockAddrLen) == SOCKET_ERROR)
 	{
 		// A non-blocking socket reports WSAEWOULDBLOCK while the connection is in progress:
 		// wait for writability, then check the pending socket error.
 		if (WSAGetLastError() != WSAEWOULDBLOCK)
 			throw CSocketException(LastSocketError());
-		if (!PollSocket(_hSocket, POLLOUT, INFINITE))
+		if (!PollSocket(m_hSocket, POLLOUT, INFINITE))
 			throw CSocketException(WSAETIMEDOUT);
 		int nError{ 0 };
 		int nLen{ static_cast<int>(sizeof(nError)) };
-		if (getsockopt(_hSocket, SOL_SOCKET, SO_ERROR, reinterpret_cast<char*>(&nError), &nLen) != 0)
+		if (getsockopt(m_hSocket, SOL_SOCKET, SO_ERROR, reinterpret_cast<char*>(&nError), &nLen) != 0)
 			throw CSocketException(LastSocketError());
 		if (nError != 0)
 			throw CSocketException(nError);
 	}
 #else
-	if (::connect(_hSocket, pSockAddr, static_cast<socklen_t>(nSockAddrLen)) == SOCKET_ERROR)
+	if (::connect(m_hSocket, pSockAddr, static_cast<socklen_t>(nSockAddrLen)) == SOCKET_ERROR)
 	{
 		// EINTR: the connection continues asynchronously; EINPROGRESS: non-blocking socket.
 		// Either way, wait for writability and then read the final result from SO_ERROR
 		// (retrying connect() after EINTR would fail with EALREADY/EISCONN).
 		if (errno != EINTR && errno != EINPROGRESS)
 			throw CSocketException(LastSocketError());
-		if (!PollSocket(_hSocket, POLLOUT, static_cast<DWORD>(-1)))
+		if (!PollSocket(m_hSocket, POLLOUT, static_cast<DWORD>(-1)))
 			throw CSocketException(ETIMEDOUT);
 		int nError{ 0 };
 		socklen_t nLen{ static_cast<socklen_t>(sizeof(nError)) };
-		if (getsockopt(_hSocket, SOL_SOCKET, SO_ERROR, &nError, &nLen) != 0)
+		if (getsockopt(m_hSocket, SOL_SOCKET, SO_ERROR, &nError, &nLen) != 0)
 			throw CSocketException(LastSocketError());
 		if (nError != 0)
 			throw CSocketException(nError);
@@ -521,7 +521,7 @@ void CSocketSTL::Accept(CSocketSTL& objConnectedSocket, SOCKADDR* pSockAddr, int
 	SOCKET hNewSocket{ INVALID_SOCKET };
 
 #if defined(_WIN32)
-	hNewSocket = accept(_hSocket, pLen != nullptr ? pSockAddr : nullptr, pLen);
+	hNewSocket = accept(m_hSocket, pLen != nullptr ? pSockAddr : nullptr, pLen);
 	if (hNewSocket == INVALID_SOCKET)
 		throw CSocketException(LastSocketError());
 #else
@@ -529,7 +529,7 @@ void CSocketSTL::Accept(CSocketSTL& objConnectedSocket, SOCKADDR* pSockAddr, int
 	do
 	{
 		nLen = (pSockAddrLen != nullptr) ? static_cast<SockLen>(*pSockAddrLen) : static_cast<SockLen>(0);
-		hNewSocket = ::accept(_hSocket, pLen != nullptr ? pSockAddr : nullptr, pLen);
+		hNewSocket = ::accept(m_hSocket, pLen != nullptr ? pSockAddr : nullptr, pLen);
 	} while (hNewSocket == INVALID_SOCKET && errno == EINTR);
 	if (hNewSocket == INVALID_SOCKET)
 		throw CSocketException(LastSocketError());
@@ -568,7 +568,7 @@ void CSocketSTL::CreateAndBind(const UINT nSocketPort, const int nSocketType, co
 	// Bind to a specific IP address when one was configured, otherwise to the wildcard address
 	// of the requested family (AF_INET6 or AF_INET).
 	std::string sBindAddress;
-	for (const auto ch : _sBindAddress)
+	for (const auto ch : m_sBindAddress)
 		sBindAddress.push_back(static_cast<char>(ch));
 	const std::string sPort{ std::to_string(nSocketPort) };
 
@@ -606,7 +606,7 @@ void CSocketSTL::CreateAndBind(const UINT nSocketPort, const int nSocketType, co
 			continue;
 		}
 
-		if (::bind(_hSocket, pAddress->ai_addr, static_cast<SockLen>(pAddress->ai_addrlen)) == 0)
+		if (::bind(m_hSocket, pAddress->ai_addr, static_cast<SockLen>(pAddress->ai_addrlen)) == 0)
 			return;
 
 		nLastError = LastSocketError();
@@ -678,10 +678,10 @@ void CSocketSTL::Bind(const SOCKADDR* pSockAddr, const int nSockAddrLen) const
 		);
 
 #if defined(_WIN32)
-	if (::bind(_hSocket, pSockAddr, nSockAddrLen) == SOCKET_ERROR)
+	if (::bind(m_hSocket, pSockAddr, nSockAddrLen) == SOCKET_ERROR)
 		throw CSocketException(LastSocketError());
 #else
-	if (::bind(_hSocket, pSockAddr, static_cast<socklen_t>(nSockAddrLen)) == -1)
+	if (::bind(m_hSocket, pSockAddr, static_cast<socklen_t>(nSockAddrLen)) == -1)
 		throw CSocketException(LastSocketError());
 #endif
 }
@@ -706,24 +706,24 @@ void CSocketSTL::IOCtl(long lCommand, DWORD* pArgument) const
 #if defined(_WIN32)
 	// ioctlsocket takes a u_long in/out argument
 	u_long ulArgument = static_cast<u_long>(*pArgument);
-	if (::ioctlsocket(_hSocket, lCommand, &ulArgument) == SOCKET_ERROR)
+	if (::ioctlsocket(m_hSocket, lCommand, &ulArgument) == SOCKET_ERROR)
 		throw CSocketException(LastSocketError());
 	*pArgument = static_cast<DWORD>(ulArgument);
 #else
 	if (lCommand == FIONBIO)
 	{
 		// Winsock semantics: non-zero argument enables non-blocking mode
-		const int nFlags = ::fcntl(_hSocket, F_GETFL, 0);
+		const int nFlags = ::fcntl(m_hSocket, F_GETFL, 0);
 		if (nFlags == -1)
 			throw CSocketException(LastSocketError());
 		const int nNewFlags = (*pArgument != 0) ? (nFlags | O_NONBLOCK) : (nFlags & ~O_NONBLOCK);
-		if (nNewFlags != nFlags && ::fcntl(_hSocket, F_SETFL, nNewFlags) == -1)
+		if (nNewFlags != nFlags && ::fcntl(m_hSocket, F_SETFL, nNewFlags) == -1)
 			throw CSocketException(LastSocketError());
 		return;
 	}
 	// Linux ioctl requests expect an int, not a 64-bit unsigned long
 	int nArgument = static_cast<int>(*pArgument);
-	if (::ioctl(_hSocket, static_cast<unsigned long>(lCommand), &nArgument) == -1)
+	if (::ioctl(m_hSocket, static_cast<unsigned long>(lCommand), &nArgument) == -1)
 		throw CSocketException(LastSocketError());
 	*pArgument = static_cast<DWORD>(nArgument);
 #endif
@@ -740,7 +740,7 @@ void CSocketSTL::Listen(const int nConnectionBacklog) const
 #if defined(_WIN32)
 	// Negative backlog is invalid; SOMAXCONN lets Winsock pick a sensible maximum
 	const int nBacklog{ nConnectionBacklog > 0 ? nConnectionBacklog : SOMAXCONN };
-	if (::listen(_hSocket, nBacklog) == SOCKET_ERROR)
+	if (::listen(m_hSocket, nBacklog) == SOCKET_ERROR)
 		throw CSocketException(LastSocketError());
 #else
 	// Same default as Windows; restart the call when interrupted by a signal
@@ -748,7 +748,7 @@ void CSocketSTL::Listen(const int nConnectionBacklog) const
 	int nResult;
 	do
 	{
-		nResult = ::listen(_hSocket, nBacklog);
+		nResult = ::listen(m_hSocket, nBacklog);
 	} while (nResult == -1 && errno == EINTR);
 	if (nResult == -1)
 		throw CSocketException(LastSocketError());
@@ -775,14 +775,14 @@ void CSocketSTL::ShutDown(const int nHow) const
 
 #if defined(_WIN32)
 	const int nMode{ nHow == 0 ? SD_RECEIVE : (nHow == 1 ? SD_SEND : SD_BOTH) };
-	if (::shutdown(_hSocket, nMode) == SOCKET_ERROR)
+	if (::shutdown(m_hSocket, nMode) == SOCKET_ERROR)
 		throw CSocketException(LastSocketError());
 #else
 	const int nMode{ nHow == 0 ? SHUT_RD : (nHow == 1 ? SHUT_WR : SHUT_RDWR) };
 	int nResult;
 	do
 	{
-		nResult = ::shutdown(_hSocket, nMode);
+		nResult = ::shutdown(m_hSocket, nMode);
 	} while (nResult == -1 && errno == EINTR);
 	if (nResult == -1)
 		throw CSocketException(LastSocketError());
@@ -812,14 +812,14 @@ int CSocketSTL::Receive(void* pBuffer, const int nBufLen, const int nFlags) cons
 
 #if defined(_WIN32)
 	// recv() returns 0 when the peer closed the connection in an orderly way
-	const int nReceived{ ::recv(_hSocket, static_cast<char*>(pBuffer), nBufLen, nFlags) };
+	const int nReceived{ ::recv(m_hSocket, static_cast<char*>(pBuffer), nBufLen, nFlags) };
 	if (nReceived == SOCKET_ERROR)
 		throw CSocketException(LastSocketError());
 #else
 	ssize_t nResult; // retry when interrupted by a signal
 	do
 	{
-		nResult = ::recv(_hSocket, pBuffer, static_cast<size_t>(nBufLen), nFlags);
+		nResult = ::recv(m_hSocket, pBuffer, static_cast<size_t>(nBufLen), nFlags);
 	} while (nResult < 0 && errno == EINTR);
 	if (nResult < 0)
 		throw CSocketException(LastSocketError());
@@ -858,7 +858,7 @@ int CSocketSTL::ReceiveFrom(void* pBuffer, const int nBufLen, SOCKADDR* pSockAdd
 
 #if defined(_WIN32)
 	// Winsock expects char* buffers
-	const int nReceived{ ::recvfrom(_hSocket, static_cast<char*>(pBuffer), nBufLen, nFlags, pFrom, pLen) };
+	const int nReceived{ ::recvfrom(m_hSocket, static_cast<char*>(pBuffer), nBufLen, nFlags, pFrom, pLen) };
 	if (nReceived == SOCKET_ERROR)
 		throw CSocketException(LastSocketError());
 #else
@@ -866,7 +866,7 @@ int CSocketSTL::ReceiveFrom(void* pBuffer, const int nBufLen, SOCKADDR* pSockAdd
 	do
 	{
 		nLen = (pLen != nullptr) ? static_cast<SockLen>(*pSockAddrLen) : static_cast<SockLen>(0);
-		nResult = ::recvfrom(_hSocket, pBuffer, static_cast<size_t>(nBufLen), nFlags, pFrom, pLen);
+		nResult = ::recvfrom(m_hSocket, pBuffer, static_cast<size_t>(nBufLen), nFlags, pFrom, pLen);
 	} while (nResult < 0 && errno == EINTR);
 	if (nResult < 0)
 		throw CSocketException(LastSocketError());
@@ -918,7 +918,7 @@ int CSocketSTL::Send(const void* pBuffer, const int nBufLen, int nFlags) const
 {
 #if defined(_WIN32)
 	// send() may transmit fewer bytes than requested; the caller must check the returned count
-	const int nSent{ ::send(_hSocket, static_cast<const char*>(pBuffer), nBufLen, nFlags) };
+	const int nSent{ ::send(m_hSocket, static_cast<const char*>(pBuffer), nBufLen, nFlags) };
 	if (nSent == SOCKET_ERROR)
 		throw CSocketException(LastSocketError());
 	return nSent;
@@ -929,7 +929,7 @@ int CSocketSTL::Send(const void* pBuffer, const int nBufLen, int nFlags) const
 	ssize_t nResult;
 	do
 	{
-		nResult = ::send(_hSocket, pBuffer, static_cast<size_t>(nBufLen), nFlags);
+		nResult = ::send(m_hSocket, pBuffer, static_cast<size_t>(nBufLen), nFlags);
 	} while (nResult < 0 && errno == EINTR);
 	if (nResult < 0)
 		throw CSocketException(LastSocketError());
@@ -960,7 +960,7 @@ int CSocketSTL::SendTo(const void* pBuffer, const int nBufLen, const SOCKADDR* p
 		);
 
 #if defined(_WIN32)
-	const int nSent{ ::sendto(_hSocket, static_cast<const char*>(pBuffer), nBufLen, nFlags, pSockAddr, nSockAddrLen) };
+	const int nSent{ ::sendto(m_hSocket, static_cast<const char*>(pBuffer), nBufLen, nFlags, pSockAddr, nSockAddrLen) };
 	if (nSent == SOCKET_ERROR)
 		throw CSocketException(LastSocketError());
 	return nSent;
@@ -971,7 +971,7 @@ int CSocketSTL::SendTo(const void* pBuffer, const int nBufLen, const SOCKADDR* p
 	ssize_t nResult;
 	do
 	{
-		nResult = ::sendto(_hSocket, pBuffer, static_cast<size_t>(nBufLen), nFlags, pSockAddr, static_cast<SockLen>(nSockAddrLen));
+		nResult = ::sendto(m_hSocket, pBuffer, static_cast<size_t>(nBufLen), nFlags, pSockAddr, static_cast<SockLen>(nSockAddrLen));
 	} while (nResult < 0 && errno == EINTR);
 	if (nResult < 0)
 		throw CSocketException(LastSocketError());

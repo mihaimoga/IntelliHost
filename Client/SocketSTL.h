@@ -184,10 +184,10 @@ public:
 	 * Sets the local IP address used by CreateAndBind().
 	 * @param sBindAddress address to bind to; empty selects the wildcard address
 	 */
-	void SetBindAddress(const String& sBindAddress) { _sBindAddress = sBindAddress; };
+	void SetBindAddress(const String& sBindAddress) { m_sBindAddress = sBindAddress; };
 
 	/** @return the local IP address used by CreateAndBind() */
-	[[nodiscard]] String GetBindAddress() const { return _sBindAddress; };
+	[[nodiscard]] String GetBindAddress() const { return m_sBindAddress; };
 
 	// Methods
 
@@ -350,8 +350,8 @@ public:
 
 protected:
 	// Member variables
-	SOCKET _hSocket; ///< owned socket handle, INVALID_SOCKET when none
-	String _sBindAddress; ///< optional local address for CreateAndBind()
+	SOCKET m_hSocket; ///< owned socket handle, INVALID_SOCKET when none
+	String m_sBindAddress; ///< optional local address for CreateAndBind()
 };
 
 #endif // SOCKETSTL_H

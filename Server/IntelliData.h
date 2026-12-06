@@ -119,9 +119,9 @@ public:
 
 protected:
     // Member variables
-    MYSQL* _pConnection;  ///< Native client handle; nullptr when not allocated.
-    bool _bIsConnected;   ///< true only after a successful Connect().
-    std::string _strVersion; ///< Server version cached by Connect(); empty if unknown.
+    MYSQL* m_pConnection;  ///< Native client handle; nullptr when not allocated.
+    bool m_bIsConnected;   ///< true only after a successful Connect().
+    std::string m_strVersion; ///< Server version cached by Connect(); empty if unknown.
 };
 
 #endif // INTELLIDATA_H

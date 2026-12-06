@@ -42,8 +42,8 @@ bool CMysqlException::GetErrorMessage(std::string& strError) const {
 CDatabaseSTL::CDatabaseSTL() noexcept
 {
     // Start disconnected with no native handle allocated
-    _pConnection = nullptr;
-    _bIsConnected = false;
+    m_pConnection = nullptr;
+    m_bIsConnected = false;
 }
 
 /** @copydoc CDatabaseSTL::~CDatabaseSTL() */
@@ -57,11 +57,11 @@ CDatabaseSTL::~CDatabaseSTL() noexcept
 void CDatabaseSTL::Close() noexcept
 {
     // Only release the handle if one was allocated; this makes repeated calls safe
-    if (_pConnection != nullptr) {
-        mysql_close(_pConnection);
+    if (m_pConnection != nullptr) {
+        mysql_close(m_pConnection);
         std::cout << "Disconnected from MySQL database" << std::endl;
-        _pConnection = nullptr;
-        _bIsConnected = false;
+        m_pConnection = nullptr;
+        m_bIsConnected = false;
     }
 }
 
@@ -69,22 +69,22 @@ void CDatabaseSTL::Close() noexcept
 bool CDatabaseSTL::IsConnected() const noexcept
 {
     // Cheap accessor: no server round trip is performed
-    return _bIsConnected;
+    return m_bIsConnected;
 }
 
 /** @copydoc CDatabaseSTL::GetVersion() */
 std::string CDatabaseSTL::GetVersion() const noexcept
 {
     std::string strVersion; // Stays empty if the query fails or we are not connected
-    if (_bIsConnected)
+    if (m_bIsConnected)
     {
         // Ask the server for its version; errors are reported but not thrown
-        if (mysql_query(_pConnection, "SELECT VERSION()") != 0)
+        if (mysql_query(m_pConnection, "SELECT VERSION()") != 0)
         {
-            std::cerr << "MySQL Error: " << mysql_error(_pConnection) << std::endl;
+            std::cerr << "MySQL Error: " << mysql_error(m_pConnection) << std::endl;
         }
         // Fetch the full result set from the server into client memory
-        else if (MYSQL_RES* pResult = mysql_store_result(_pConnection))
+        else if (MYSQL_RES* pResult = mysql_store_result(m_pConnection))
         {
             while (MYSQL_ROW pRow = mysql_fetch_row(pResult))
             {
@@ -97,7 +97,7 @@ std::string CDatabaseSTL::GetVersion() const noexcept
         else
         {
             // mysql_store_result returned NULL: error or statement without result set
-            std::cerr << "MySQL Error: " << mysql_error(_pConnection) << std::endl;
+            std::cerr << "MySQL Error: " << mysql_error(m_pConnection) << std::endl;
         }
     }
 
@@ -113,25 +113,25 @@ std::string CDatabaseSTL::GetVersion() const noexcept
 bool CDatabaseSTL::Connect(const std::string &strHostName, const std::string &strHostPort, const std::string &strUser, const std::string &strPassword, const std::string &strDatabase)
 {
     // Allocate and initialize the native MYSQL handle
-    if ((_pConnection = mysql_init(nullptr)) == nullptr)
+    if ((m_pConnection = mysql_init(nullptr)) == nullptr)
     {
         std::cerr << "MySQL Error: mysql_init failed" << std::endl;
         return false;
     }
     // Perform the actual connection (no unix socket, no client flags)
-    if (mysql_real_connect(_pConnection, strHostName.c_str(), strUser.c_str(), strPassword.c_str(),
+    if (mysql_real_connect(m_pConnection, strHostName.c_str(), strUser.c_str(), strPassword.c_str(),
             strDatabase.c_str(), static_cast<unsigned int>(std::stoi(strHostPort)), nullptr, 0) == nullptr)
     {
         // Throw by value: the exception copies the message before the handle can be released.
         // Note: _pConnection is left allocated; Close() (or the destructor) must free it.
-        throw CMysqlException(_pConnection);
+        throw CMysqlException(m_pConnection);
     }
     std::cout << "Connected to MySQL database " << strHostName << ":" << strHostPort << "/" << strDatabase << std::endl;
-    _bIsConnected = true;
+    m_bIsConnected = true;
 
     // Cache the server version for later use
-    _strVersion = GetVersion();
+    m_strVersion = GetVersion();
 
     // Report the connection state to the caller
-    return _bIsConnected;
+    return m_bIsConnected;
 }

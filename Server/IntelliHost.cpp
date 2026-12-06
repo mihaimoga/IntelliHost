@@ -50,6 +50,21 @@ IntelliHost. If not, see <http://www.opensource.org/licenses/gpl-3.0.html>*/
 #include "../Client/tinyxml2.h"
 #include "IntelliData.h"
 
+/// @brief Port the server listens on (from IntelliHost.xml).
+std::string g_strServerPort;
+/// @brief Host name of the database server.
+std::string g_strHostName;
+/// @brief Port of the database server.
+std::string g_strHostPort;
+/// @brief Name of the database to connect to.
+std::string g_strDatabase;
+/// @brief Database user name.
+std::string g_strUsername;
+/// @brief Database password.
+std::string g_strPassword;
+
+// ASCII control characters used to frame and acknowledge packets
+
 #define STX 0x02  // Start of Text - marks the beginning of a data packet
 #define ETX 0x03  // End of Text - marks the end of a data packet
 #define EOT 0x04  // End of Transmission - signals end of communication
@@ -57,6 +72,7 @@ IntelliHost. If not, see <http://www.opensource.org/licenses/gpl-3.0.html>*/
 #define ACK 0x06  // Acknowledgment - confirms successful receipt
 #define NAK 0x15  // Negative Acknowledgment - indicates transmission error
 
+// Provide the Win32 memory helpers on other platforms
 #ifndef _WIN32
 #define ZeroMemory(p, n) memset((p), 0, (n))
 #define CopyMemory(d, s, n) memcpy((d), (s), (n))
@@ -124,7 +140,7 @@ namespace {
         strHostPort = std::string(pXmlHostPort->GetText());
         std::cout << "HostPort: " << strHostPort << std::endl;
 
-        // ServerPort element must exist and have text content
+        // Database element must exist and have text content
         const tinyxml2::XMLElement* pXmlDatabase = pXmlRoot->FirstChildElement("Database");
         if (pXmlDatabase == nullptr || pXmlDatabase->GetText() == nullptr)
         {
@@ -401,6 +417,31 @@ namespace {
         return SHA256::toString(HmacSha256(arrKey, strMessage));
     }
 
+	/// @brief Connects to the configured database so a token can be stored.
+	///
+	/// Currently only opens the connection; the token itself is not yet persisted.
+	///
+	/// @param strTokenID The token to store (unused for now).
+	/// @return true if the connection succeeded, false on a database error.
+	bool WriteToken(const std::string& /*strTokenID*/)
+	{
+		try
+		{
+			// Connect with the settings loaded from IntelliHost.xml; the connection closes when pDatabase goes out of scope
+			CDatabaseSTL pDatabase;
+			pDatabase.Connect(g_strHostName, g_strHostPort, g_strUsername, g_strPassword, g_strDatabase);
+		}
+		// Database failures are logged and reported as false
+		catch (CMysqlException& ex)
+		{
+			std::string strError;
+			ex.GetErrorMessage(strError);
+			std::cerr << "Server Error: " << strError << std::endl;
+			return false;
+		}
+		return true;
+	}
+
     /// @brief Number of client connections currently being served.
     std::atomic<int> g_nActiveClients{0};
 
@@ -485,6 +526,10 @@ namespace {
 
         										// Strong 64-character token: HMAC-SHA256 with a random key over user, machine and time
         										const std::string strTokenID = GenerateTokenID(strUserID, strMachineID, strDateTime);
+        										if (!strTokenID.empty() && !WriteToken(strTokenID))
+        										{
+
+        										}
 
         										// Send the token back to the client
         										nLength = static_cast<int>(strTokenID.length()) + 1;
@@ -542,13 +587,7 @@ namespace {
 int main(const int /* nArgc */, char* /* ppszArgv */[])
 {
     std::string strError;
-    std::string strServerPort;
-    std::string strHostName;
-    std::string strHostPort;
-    std::string strDatabase;
-    std::string strUsername;
-    std::string strPassword;
-    if (!LoadMachineFromConfiguration(strError, strServerPort, strHostName, strHostPort, strDatabase, strUsername, strPassword))
+    if (!LoadMachineFromConfiguration(strError, g_strServerPort, g_strHostName, g_strHostPort, g_strDatabase, g_strUsername, g_strPassword))
     {
         std::cerr << "error: " << strError << std::endl;
         return EXIT_FAILURE;
@@ -557,7 +596,7 @@ int main(const int /* nArgc */, char* /* ppszArgv */[])
     try
     {
         // std::stoul throws when the port is not numeric or out of range
-        const unsigned long nServerPort = std::stoul(strServerPort);
+        const unsigned long nServerPort = std::stoul(g_strServerPort);
 
         // Listening socket: binds to the wildcard IPv4 address on the server port
         CSocketSTL objListener;
