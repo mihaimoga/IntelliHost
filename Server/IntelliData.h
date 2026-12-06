@@ -117,6 +117,19 @@ public:
      */
     bool Connect(const std::string& strHostName, const std::string& strHostPort, const std::string& strUser, const std::string& strPassword, const std::string& strDatabase);
 
+    /**
+     * @brief Executes a SQL statement on the open connection.
+     *
+     * The query is logged to std::cout. Any result set is not fetched, so this is
+     * intended for statements such as INSERT, UPDATE and DELETE. The query text is
+     * sent as-is; callers must escape or validate any untrusted values in it.
+     *
+     * @param strQuery The SQL statement to run.
+     * @return true if the statement succeeded, false if not connected.
+     * @throws CMysqlException if the server rejects the statement.
+     */
+    bool ExecuteStatement(const std::string& strQuery) const;
+
 protected:
     // Member variables
     MYSQL* m_pConnection;  ///< Native client handle; nullptr when not allocated.

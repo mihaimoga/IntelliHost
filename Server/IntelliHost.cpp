@@ -13,6 +13,12 @@ or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more
 You should have received a copy of the GNU General Public License along with
 IntelliHost. If not, see <http://www.opensource.org/licenses/gpl-3.0.html>*/
 
+/**
+ * @file IntelliHost.cpp
+ * @brief IntelliHost token server: accepts client connections, speaks the framed
+ * ENQ/ACK/NAK/EOT protocol, generates tokens and stores them in the database.
+ */
+
 #include <array>
 #include <atomic>
 #include <cstdio>
@@ -417,26 +423,82 @@ namespace {
         return SHA256::toString(HmacSha256(arrKey, strMessage));
     }
 
-	/// @brief Connects to the configured database so a token can be stored.
+	/// @brief Inserts a new token row for a user.
 	///
-	/// Currently only opens the connection; the token itself is not yet persisted.
+	/// @param pDatabase An open database connection.
+	/// @param strUserID The user name.
+	/// @param strComputerID The machine name.
+	/// @param strTokenID The token to store.
+	/// @return true if the statement ran (or the connection is closed); false if the
+	/// insert failed, e.g. because the user already has a row.
+	bool InsertToken(const CDatabaseSTL& pDatabase, const std::string& strUserID, const std::string& strComputerID, const std::string& strTokenID)
+	{
+		try
+		{
+			// last_updated is stamped by the server clock
+			const std::string strQuery = "INSERT INTO `username` (`user_id`, `computer_id`, `last_updated`, `token`) VALUES ('" + strUserID + "','" + strComputerID + "', NOW(), '" + strTokenID + "');";
+			if (pDatabase.ExecuteStatement(strQuery))
+				return true;
+		}
+		catch (CMysqlException& ex)
+		{
+			return false;
+		}
+		return true;
+	}
+
+	/// @brief Replaces the machine and token stored for an existing user.
 	///
-	/// @param strTokenID The token to store (unused for now).
-	/// @return true if the connection succeeded, false on a database error.
-	bool WriteToken(const std::string& /*strTokenID*/)
+	/// @param pDatabase An open database connection.
+	/// @param strUserID The user whose row is updated.
+	/// @param strComputerID The new machine name.
+	/// @param strTokenID The new token.
+	/// @return true if the statement ran (or the connection is closed); false on a database error.
+	bool UpdateToken(const CDatabaseSTL& pDatabase, const std::string& strUserID, const std::string& strComputerID, const std::string& strTokenID)
+	{
+		try
+		{
+			const std::string strQuery = "UPDATE `username` SET `computer_id` = '" + strComputerID + "', `token` = '" + strTokenID + "' WHERE `user_id` = '" + strUserID + "';";
+			if (pDatabase.ExecuteStatement(strQuery))
+				return true;
+		}
+		catch (CMysqlException& ex)
+		{
+			return false;
+		}
+		return true;
+	}
+
+	/// @brief Persists a token for a user, creating or updating the row as needed.
+	///
+	/// Opens its own connection from the g_str* settings, tries an INSERT first and
+	/// falls back to an UPDATE when the insert fails (user already exists).
+	///
+	/// @param strUserID The user name.
+	/// @param strComputerID The machine name.
+	/// @param strTokenID The token to store.
+	/// @return true on success; false if both the insert and the update fail or the
+	/// database connection cannot be established.
+	bool WriteToken(const std::string& strUserID, const std::string& strComputerID, const std::string& strTokenID)
 	{
 		try
 		{
 			// Connect with the settings loaded from IntelliHost.xml; the connection closes when pDatabase goes out of scope
 			CDatabaseSTL pDatabase;
-			pDatabase.Connect(g_strHostName, g_strHostPort, g_strUsername, g_strPassword, g_strDatabase);
+			if (pDatabase.Connect(g_strHostName, g_strHostPort, g_strUsername, g_strPassword, g_strDatabase))
+			{
+				// Insert for a new user; otherwise update the existing row
+				if (!InsertToken(pDatabase, strUserID, strComputerID, strTokenID))
+					if (!UpdateToken(pDatabase, strUserID, strComputerID, strTokenID))
+						return false;
+			}
 		}
 		// Database failures are logged and reported as false
 		catch (CMysqlException& ex)
 		{
 			std::string strError;
 			ex.GetErrorMessage(strError);
-			std::cerr << "Server Error: " << strError << std::endl;
+			std::cerr << "MySQL Error: " << strError << std::endl;
 			return false;
 		}
 		return true;
@@ -525,10 +587,11 @@ namespace {
         										std::cout << "DateTime: " << strDateTime << std::endl;
 
         										// Strong 64-character token: HMAC-SHA256 with a random key over user, machine and time
-        										const std::string strTokenID = GenerateTokenID(strUserID, strMachineID, strDateTime);
-        										if (!strTokenID.empty() && !WriteToken(strTokenID))
+        										std::string strTokenID = GenerateTokenID(strUserID, strMachineID, strDateTime);
+        										if (strTokenID.empty() || !WriteToken(strUserID, strMachineID, strTokenID))
         										{
-
+        											std::fill_n(strTokenID.begin(), strTokenID.length(), '#');
+        											std::cerr << "Failed to write token to database" << std::endl;
         										}
 
         										// Send the token back to the client

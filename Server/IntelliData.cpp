@@ -135,3 +135,19 @@ bool CDatabaseSTL::Connect(const std::string &strHostName, const std::string &st
     // Report the connection state to the caller
     return m_bIsConnected;
 }
+
+/** @copydoc CDatabaseSTL::ExecuteStatement() */
+bool CDatabaseSTL::ExecuteStatement(const std::string &strQuery) const
+{
+    // Stays false when not connected, so the caller can tell nothing was executed
+    bool bExecuteStatement = false;
+    if (m_bIsConnected)
+    {
+        std::cout << "Executing query: " << strQuery << std::endl;
+        bExecuteStatement = (mysql_query(m_pConnection, strQuery.c_str()) == 0);
+        // Surface server-side errors as exceptions rather than a silent false
+        if (!bExecuteStatement)
+            throw CMysqlException(m_pConnection);
+    }
+    return bExecuteStatement;
+}
