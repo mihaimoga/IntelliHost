@@ -2,7 +2,7 @@
 
 IntelliHost is a simpler, flexible, lower-cost SharePoint alternative. It consists of a multi-threaded TCP **server** and a command-line **client** written in C++ (C++26), portable between Linux and Windows.
 
-> **Status:** work in progress. Currently the client can request a token from the server; `--download`, `--upload` and `--delete` are parsed and validated but not implemented yet.
+> **Status:** work in progress. Currently the client can request a token from the server, which stores it in MySQL; `--download`, `--upload` and `--delete` are parsed and validated but not implemented yet.
 
 ## Layout
 
@@ -10,13 +10,13 @@ IntelliHost is a simpler, flexible, lower-cost SharePoint alternative. It consis
 |------|-------------|
 | `Server/` | `IntelliHostServer`: accepts connections, one thread per client |
 | `Client/` | `IntelliHostClient` command-line tool and `IntelliTest` socket unit tests |
-| `IntelliHost.sql` | MySQL schema (`token`, `filename`, `filedata`) |
+| `IntelliHost.sql` | MySQL schema (`username`, `filename`, `filedata`) |
 
-Both programs build on Linux and Windows and share `SocketSTL` (cross-platform socket wrapper), `tinyxml2` (configuration) and `SHA256` from `Client/`.
+Both programs build on Linux and Windows and share `SocketSTL` (cross-platform socket wrapper), `tinyxml2` (configuration) and `SHA256` from `Client/`. The server also contains `IntelliData` (MySQL wrapper).
 
 ## Building
 
-Requires CMake 3.25+ and a C++26-capable compiler (GCC or Clang on Linux, MSVC on Windows).
+Requires CMake 3.25+, a C++26-capable compiler (GCC or Clang on Linux, MSVC on Windows) and, for the server, the MySQL/MariaDB client library and headers (`mysql.h`, `libmysqlclient` or `libmariadb`).
 
 ```sh
 cmake -S . -B build
@@ -98,13 +98,15 @@ Token generation conversation:
 
 If the server does not recognise the protocol identifier or the command, it replies with an error message (`Error: Unknown protocol identifier` or `Error: Unknown command`) instead of `OK` and ends the conversation. The client prints that message to stderr and exits with a failure status. The server sends the token with a trailing `EOT`, which the client waits for to end the exchange. The token is a fixed-length, 64-character lowercase hexadecimal string (256 bits): an HMAC-SHA256 over the length-prefixed `UserID`, `MachineID` and `DateTime`, keyed with 256 random bits from the operating system's random source. Because the key is random and fresh for every request, the token cannot be predicted or recomputed from its (guessable) inputs; it fits the `VARCHAR(64)` `token` column in `IntelliHost.sql`.
 
+The server stores each token in the `username` table (`user_id`, `computer_id`, `last_updated`, `token`): it inserts a row and, if the user already has one, updates it with the new machine ID, time and token. If the database write fails, the server logs `Failed to write token to database` and sends the client a token of `#` characters instead, so a token that was never stored cannot be used.
+
 ### Diagnostics
 
 The server logs client connections and disconnections to stdout. Failures go to stderr, prefixed `Accept Error:` (a connection could not be accepted; the server keeps running), `Server Error:` (a socket failure; fatal when binding/listening, otherwise it ends only that client's session) or `Error: invalid ServerPort:` (bad port in `IntelliHost.xml`). The client reports connection problems as `Client Error:`.
 
 ## Database
 
-`IntelliHost.sql` creates the MySQL tables `token`, `filename` and `filedata`. The server reads the connection settings but does not use the database yet.
+`IntelliHost.sql` (re)creates the MySQL tables `username` (user, machine and token, with unique indexes on `user_id` and `token`), `filename` (file path, size, owner and SHA-256) and `filedata` (file content). Running it drops any existing tables with those names. The server connects using the settings in `IntelliHost.xml` for each token request and currently only uses `username`; database errors are logged to stderr as `MySQL Error:`.
 
 ## Contributing and security
 
