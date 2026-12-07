@@ -13,6 +13,13 @@ or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more
 You should have received a copy of the GNU General Public License along with
 IntelliHost. If not, see <http://www.opensource.org/licenses/gpl-3.0.html>*/
 
+/**
+ * @file IntelliHost.cpp
+ * @brief IntelliHost command line client: parses arguments, locates the server and
+ * requests a token over the framed ENQ/ACK/NAK/EOT protocol.
+ */
+
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -44,6 +51,11 @@ IntelliHost. If not, see <http://www.opensource.org/licenses/gpl-3.0.html>*/
 #include "SocketSTL.h"
 #include "tinyxml2.h"
 
+using std::chrono::high_resolution_clock;
+using std::chrono::duration_cast;
+using std::chrono::duration;
+using std::chrono::milliseconds;
+
 #define STX 0x02  // Start of Text - marks the beginning of a data packet
 #define ETX 0x03  // End of Text - marks the end of a data packet
 #define EOT 0x04  // End of Transmission - signals end of communication
@@ -61,9 +73,9 @@ namespace {
 	/// @brief Application version numbers.
 	enum Version
 	{
-		MAJOR_VERSION = 0,
-		MINOR_VERSION = 0,
-		REVISION = 1
+		MAJOR_VERSION = 0, ///< Major version number.
+		MINOR_VERSION = 0, ///< Minor version number.
+		REVISION = 1       ///< Revision number.
 	};
 
 	/// @brief Characters accepted in a numeric port.
@@ -71,32 +83,32 @@ namespace {
 	/// @brief Buffer sizes used when querying user and host names.
 	enum BufferSize
 	{
-		nNameBufferSize = 0x100,
-		nPasswdBufferSize = 0x400
+		nNameBufferSize = 0x100,  ///< Characters reserved for a user or host name.
+		nPasswdBufferSize = 0x400 ///< Default bytes for getpwuid_r when sysconf gives no size.
 	};
 
 	/// @brief Argument count and index constants for command line parsing.
 	enum ArgumentCount
 	{
-		nMinArgCount = 2,
-		nFirstArgIndex = 1
+		nMinArgCount = 2,  ///< Program name plus at least one argument.
+		nFirstArgIndex = 1 ///< Index of the first real argument (argv[0] is the program).
 	};
 
 	/// @brief A server address split into host and port.
 	struct Endpoint
 	{
-		std::string _strHost;
-		std::string _strPort;
+		std::string _strHost; ///< Host name or IP address.
+		std::string _strPort; ///< Numeric port, kept as text.
 	};
 
 	/// @brief Values parsed from the command line.
 	struct CommandLine
 	{
-		std::string _strCommand;
-		std::string _strInputFile;
-		std::string _strOutputFolder;
-		std::string _strToken;
-		std::string _strMachine;
+		std::string _strCommand;      ///< Requested action, e.g. "--upload".
+		std::string _strInputFile;    ///< Value of --input-file.
+		std::string _strOutputFolder; ///< Value of --output-folder.
+		std::string _strToken;        ///< Value of --token, or TOKEN_ID from the environment.
+		std::string _strMachine;      ///< Server as HOST:PORT, from --machine or IntelliHost.xml.
 	};
 
 	/// @brief Prints the command line usage text to standard error.
@@ -454,6 +466,7 @@ namespace {
 	/// @param ReceiveENQ true to wait for ENQ first and answer it with ACK.
 	/// @param ReceiveEOT true to wait for EOT after the packet.
 	/// @return true if a valid packet was received and acknowledged, false otherwise.
+	/// @throws Nothing from socket failures: CSocketException is caught, logged and reported as false.
 	bool ReadBuffer(CSocketSTL& pApplicationSocket, unsigned char* pBuffer, int& nLength, const bool ReceiveENQ, const bool ReceiveEOT)
 	{
 		// Verdict sent back to the peer; stays ACK unless a packet fails the LRC check
@@ -538,6 +551,7 @@ namespace {
 	/// @param SendEOT true to send EOT after the packet.
 	/// @return true if the peer acknowledged the packet; false on NAK after all retries,
 	/// a missing ACK, a short send/receive or a socket error.
+	/// @throws Nothing from socket failures: CSocketException is caught, logged and reported as false.
 	bool WriteBuffer(CSocketSTL& pApplicationSocket, const unsigned char* pBuffer, const int nLength, const bool SendENQ, const bool SendEOT)
 	{
 		// Last answer from the peer (ACK or NAK) and the outgoing packet buffer
@@ -623,6 +637,8 @@ namespace {
 /// @return 0 on success, -1 on error.
 int main(const int nArgc, char* ppszArgv[])
 {
+	// Start time, used to report the duration of the operation
+	auto timeNow = high_resolution_clock::now();
 	// --help is only valid as the sole argument
 	if (nArgc == nMinArgCount && std::string_view(ppszArgv[1]) == "--help")
 	{
@@ -776,6 +792,7 @@ int main(const int nArgc, char* ppszArgv[])
 				return EXIT_FAILURE;
 			}
 		}
+		std::cout << "Operation completed in " << duration_cast<milliseconds>(high_resolution_clock::now() - timeNow).count() << " milliseconds" << std::endl;
 		return EXIT_SUCCESS;
 	}
 	return EXIT_SUCCESS;

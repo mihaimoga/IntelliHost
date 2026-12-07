@@ -182,6 +182,7 @@ namespace {
 
 	/// @brief Size in bytes of the buffers used to exchange framed packets.
 	const int MAX_BUFFER = 0x10000;
+
 	/// @brief Computes the Longitudinal Redundancy Check (XOR of all bytes).
 	///
 	/// @param buffer The data to checksum.

@@ -10,6 +10,7 @@ IntelliHost is a simpler, flexible, lower-cost SharePoint alternative. It consis
 |------|-------------|
 | `Server/` | `IntelliHostServer`: accepts connections, one thread per client |
 | `Client/` | `IntelliHostClient` command-line tool and `IntelliTest` socket unit tests |
+| `Server/IntelliDemo.cpp` | Standalone MySQL demo (prints `SELECT VERSION(), NOW()` using `IntelliHost.xml`); not built by CMake |
 | `IntelliHost.sql` | MySQL schema (`username`, `filename`, `filedata`) |
 
 Both programs build on Linux and Windows and share `SocketSTL` (cross-platform socket wrapper), `tinyxml2` (configuration) and `SHA256` from `Client/`. The server also contains `IntelliData` (MySQL wrapper).
