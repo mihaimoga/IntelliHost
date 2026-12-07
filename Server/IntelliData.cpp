@@ -22,7 +22,7 @@ IntelliHost. If not, see <http://www.opensource.org/licenses/gpl-3.0.html>*/
 
 
 /** @copydoc CMysqlException::CMysqlException(MYSQL*) */
-CMysqlException::CMysqlException(MYSQL* pConnection) noexcept
+CMySQL_Exception::CMySQL_Exception(MYSQL* pConnection) noexcept
 {
     // Capture the message now: the connection may be closed before it is read
     if (pConnection != nullptr)
@@ -32,29 +32,29 @@ CMysqlException::CMysqlException(MYSQL* pConnection) noexcept
 }
 
 /** @copydoc CMysqlException::GetErrorMessage() */
-bool CMysqlException::GetErrorMessage(std::string& strError) const {
+bool CMySQL_Exception::GetErrorMessage(std::string& strError) const {
     // Hand back the message captured in the constructor (empty if none)
     strError = _strError;
     return true;
 }
 
 /** @copydoc CDatabaseSTL::CDatabaseSTL() */
-CDatabaseSTL::CDatabaseSTL() noexcept
+CMySQL_Database::CMySQL_Database() noexcept
 {
     // Start disconnected with no native handle allocated
     m_pConnection = nullptr;
     m_bIsConnected = false;
 }
 
-/** @copydoc CDatabaseSTL::~CDatabaseSTL() */
-CDatabaseSTL::~CDatabaseSTL() noexcept
+/** @copydoc CDatabaseSTL::~CMySQL_Database() */
+CMySQL_Database::~CMySQL_Database() noexcept
 {
     // Ensure the native handle is never leaked
     Close();
 }
 
 /** @copydoc CDatabaseSTL::Close() */
-void CDatabaseSTL::Close() noexcept
+void CMySQL_Database::Close() noexcept
 {
     // Only release the handle if one was allocated; this makes repeated calls safe
     if (m_pConnection != nullptr) {
@@ -66,14 +66,14 @@ void CDatabaseSTL::Close() noexcept
 }
 
 /** @copydoc CDatabaseSTL::IsConnected() */
-bool CDatabaseSTL::IsConnected() const noexcept
+bool CMySQL_Database::IsConnected() const noexcept
 {
     // Cheap accessor: no server round trip is performed
     return m_bIsConnected;
 }
 
 /** @copydoc CDatabaseSTL::GetVersion() */
-std::string CDatabaseSTL::GetVersion() const noexcept
+std::string CMySQL_Database::GetVersion() const noexcept
 {
     std::string strVersion; // Stays empty if the query fails or we are not connected
     if (m_bIsConnected)
@@ -110,7 +110,7 @@ std::string CDatabaseSTL::GetVersion() const noexcept
  * @copydoc CDatabaseSTL::Connect()
  * @note std::stoi may throw on an invalid port; the exception propagates to the caller.
  */
-bool CDatabaseSTL::Connect(const std::string &strHostName, const std::string &strHostPort, const std::string &strUser, const std::string &strPassword, const std::string &strDatabase)
+bool CMySQL_Database::Connect(const std::string &strHostName, const std::string &strHostPort, const std::string &strUser, const std::string &strPassword, const std::string &strDatabase)
 {
     // Allocate and initialize the native MYSQL handle
     if ((m_pConnection = mysql_init(nullptr)) == nullptr)
@@ -124,7 +124,7 @@ bool CDatabaseSTL::Connect(const std::string &strHostName, const std::string &st
     {
         // Throw by value: the exception copies the message before the handle can be released.
         // Note: _pConnection is left allocated; Close() (or the destructor) must free it.
-        throw CMysqlException(m_pConnection);
+        throw CMySQL_Exception(m_pConnection);
     }
     std::cout << "Connected to MySQL database " << strHostName << ":" << strHostPort << "/" << strDatabase << std::endl;
     m_bIsConnected = true;
@@ -137,7 +137,7 @@ bool CDatabaseSTL::Connect(const std::string &strHostName, const std::string &st
 }
 
 /** @copydoc CDatabaseSTL::ExecuteStatement() */
-bool CDatabaseSTL::ExecuteStatement(const std::string &strQuery) const
+bool CMySQL_Database::ExecuteStatement(const std::string &strQuery) const
 {
     // Stays false when not connected, so the caller can tell nothing was executed
     bool bExecuteStatement = false;
@@ -147,7 +147,7 @@ bool CDatabaseSTL::ExecuteStatement(const std::string &strQuery) const
         bExecuteStatement = (mysql_query(m_pConnection, strQuery.c_str()) == 0);
         // Surface server-side errors as exceptions rather than a silent false
         if (!bExecuteStatement)
-            throw CMysqlException(m_pConnection);
+            throw CMySQL_Exception(m_pConnection);
     }
     return bExecuteStatement;
 }

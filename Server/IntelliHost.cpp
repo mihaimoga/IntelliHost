@@ -437,7 +437,7 @@ namespace {
 	/// @return true if the statement ran (or the connection is closed); false if the
 	/// insert failed, e.g. because the user already has a row.
 	/// @throws Nothing: CMysqlException is caught and reported as false.
-	bool InsertToken(const CDatabaseSTL& pDatabase, const std::string& strUserID, const std::string& strComputerID, const std::string& strTokenID)
+	bool InsertToken(const CMySQL_Database& pDatabase, const std::string& strUserID, const std::string& strComputerID, const std::string& strTokenID)
 	{
 		try
 		{
@@ -447,7 +447,7 @@ namespace {
 				return true;
 		}
 		// A failed insert (e.g. duplicate user_id) is not fatal: the caller falls back to UpdateToken
-		catch (CMysqlException& ex)
+		catch (CMySQL_Exception& ex)
 		{
 			return false;
 		}
@@ -462,7 +462,7 @@ namespace {
 	/// @param strTokenID The new token.
 	/// @return true if the statement ran (or the connection is closed); false on a database error.
 	/// @throws Nothing: CMysqlException is caught and reported as false.
-	bool UpdateToken(const CDatabaseSTL& pDatabase, const std::string& strUserID, const std::string& strComputerID, const std::string& strTokenID)
+	bool UpdateToken(const CMySQL_Database& pDatabase, const std::string& strUserID, const std::string& strComputerID, const std::string& strTokenID)
 	{
 		try
 		{
@@ -471,7 +471,7 @@ namespace {
 			if (pDatabase.ExecuteStatement(strQuery))
 				return true;
 		}
-		catch (CMysqlException& ex)
+		catch (CMySQL_Exception& ex)
 		{
 			return false;
 		}
@@ -494,7 +494,7 @@ namespace {
 		try
 		{
 			// Connect with the settings loaded from IntelliHost.xml; the connection closes when pDatabase goes out of scope
-			CDatabaseSTL pDatabase;
+			CMySQL_Database pDatabase;
 			if (pDatabase.Connect(g_strHostName, g_strHostPort, g_strUsername, g_strPassword, g_strDatabase))
 			{
 				// Insert for a new user; otherwise update the existing row
@@ -505,7 +505,7 @@ namespace {
 			}
 		}
 		// Database failures are logged and reported as false
-		catch (CMysqlException& ex)
+		catch (CMySQL_Exception& ex)
 		{
 			std::string strError;
 			ex.GetErrorMessage(strError);

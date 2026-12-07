@@ -35,7 +35,7 @@ IntelliHost. If not, see <http://www.opensource.org/licenses/gpl-3.0.html>*/
 /**
  * @brief Exception type carrying a MySQL/MariaDB error code.
  */
-class CMysqlException : public std::exception
+class CMySQL_Exception : public std::exception
 {
 public:
     // Constructors / Destructors
@@ -44,7 +44,7 @@ public:
      * @brief Creates an exception capturing the pending error of a connection.
      * @param pConnection Connection to query via mysql_error(); if nullptr, the message stays empty.
      */
-    CMysqlException(MYSQL* pConnection = nullptr) noexcept;
+    CMySQL_Exception(MYSQL* pConnection = nullptr) noexcept;
 
     // Methods
 
@@ -69,15 +69,15 @@ public:
  * MYSQL handle, so they are not safe to share between threads without
  * external synchronization.
  */
-class CDatabaseSTL {
+class CMySQL_Database {
 public:
     // Constructors / Destructors
 
     /** @brief Creates a disconnected database object. */
-    CDatabaseSTL() noexcept;
+    CMySQL_Database() noexcept;
 
     /** @brief Closes the connection, if any. */
-    ~CDatabaseSTL() noexcept;
+    ~CMySQL_Database() noexcept;
 
     /** @brief Closes the connection (if open) and resets the connected state. Safe to call repeatedly. */
     void Close() noexcept;
@@ -111,7 +111,7 @@ public:
      * @param strPassword Password used to authenticate.
      * @param strDatabase Default database (schema) to select.
      * @return true on success, false if mysql_init failed.
-     * @throws CMysqlException if the connection attempt fails.
+     * @throws CMySQL_Exception if the connection attempt fails.
      * @throws std::invalid_argument if strHostPort is not numeric.
      * @throws std::out_of_range if strHostPort does not fit in an int.
      */
@@ -126,7 +126,7 @@ public:
      *
      * @param strQuery The SQL statement to run.
      * @return true if the statement succeeded, false if not connected.
-     * @throws CMysqlException if the server rejects the statement.
+     * @throws CMySQL_Exception if the server rejects the statement.
      */
     bool ExecuteStatement(const std::string& strQuery) const;
 
