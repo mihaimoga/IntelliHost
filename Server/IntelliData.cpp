@@ -196,6 +196,42 @@ bool CMySQL_Database::ExecuteStatement(const std::string &strQuery, std::vector<
         // Surface server-side errors as exceptions rather than a silent false
         if (!bExecuteStatement)
             throw CMySQL_Exception(m_pConnection);
+
+        // Report how many rows the statement changed
+        std::cout << mysql_affected_rows(m_pConnection) << " affected row(s)"  << std::endl;
+
+        strResult.clear();
+        // Fetch the full result set into client memory; nullptr for statements without one
+        if (MYSQL_RES* pResult = mysql_store_result(m_pConnection))
+        {
+            int nRow = 0; // Column index; advances per row (see @note in the header)
+            while (const MYSQL_ROW pRow = mysql_fetch_row(pResult))
+            {
+                strResult.emplace_back(pRow[nRow++]);
+            }
+            mysql_free_result(pResult); // Result sets must always be freed
+        }
+    }
+    return bExecuteStatement;
+}
+
+/** @copydoc CMySQL_Database::ExecuteStatement(const std::string&, const unsigned int&, MYSQL_BIND*, const char**, std::vector<std::string>&) const */
+bool CMySQL_Database::ExecuteStatement(const std::string &strQuery, const unsigned int &nParamCount, MYSQL_BIND *pParamBind, const char **strParamName, std::vector<std::string> &strResult) const
+{
+    // Stays false when not connected, so the caller can tell nothing was executed
+    bool bExecuteStatement = false;
+    if (m_bIsConnected)
+    {
+        // Attach the query attributes before the statement is sent
+        bExecuteStatement = (mysql_bind_param(m_pConnection, nParamCount, pParamBind, strParamName) == 0);
+        if (!bExecuteStatement)
+            throw CMySQL_Exception(m_pConnection);
+
+        // Send the query using its explicit length (binary safe)
+        bExecuteStatement = (mysql_real_query(m_pConnection, strQuery.c_str(), strQuery.length()) == 0);
+        if (!bExecuteStatement)
+            throw CMySQL_Exception(m_pConnection);
+
         // Report how many rows the statement changed
         std::cout << mysql_affected_rows(m_pConnection) << " affected row(s)"  << std::endl;
 

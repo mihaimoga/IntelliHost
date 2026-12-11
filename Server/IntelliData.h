@@ -80,12 +80,19 @@ public:
     /** @brief Closes the connection, if any. */
     ~CMySQL_Database() noexcept;
 
-    /** @brief Closes the connection (if open) and resets the connected state. Safe to call repeatedly. */
+    /**
+     * @brief Closes the connection (if open) and resets the connected state.
+     *
+     * Safe to call repeatedly. Also frees a handle left allocated by a failed Connect().
+     */
     void Close() noexcept;
 
     // Attributes
 
-    /** @return true if a connection was successfully established and not yet closed. */
+    /**
+     * @brief Reports whether the connection is open.
+     * @return true if a connection was successfully established and not yet closed.
+     */
     [[nodiscard]] bool IsConnected() const noexcept;
 
     /**
@@ -167,6 +174,25 @@ public:
      *         holds the client library's error text.
      */
     bool ExecuteStatement(const std::string& strQuery, std::vector<std::string>& strResult) const;
+
+    /**
+     * @brief Executes a SQL statement after binding query attributes to it.
+     *
+     * Binds the parameters with mysql_bind_param(), sends the query with
+     * mysql_real_query(), logs the affected row count to std::cout, then fills
+     * strResult (cleared first) like the plain overload, including the
+     * per-row column index behavior. If not connected, nothing is sent,
+     * strResult is left untouched and false is returned.
+     *
+     * @param strQuery      The SQL statement to run.
+     * @param nParamCount   Number of entries in pParamBind and strParamName.
+     * @param pParamBind    Array of bind descriptors; must stay valid for the call.
+     * @param strParamName  Array of attribute names matching pParamBind.
+     * @param strResult     Receives the fetched values (cleared first).
+     * @return The status of the last client call executed, or false if not connected.
+     * @throws CMySQL_Exception if binding or sending the query is reported as failed.
+     */
+    bool ExecuteStatement(const std::string& strQuery, const unsigned int& nParamCount, MYSQL_BIND* pParamBind, const char** strParamName, std::vector<std::string>& strResult) const;
 
 protected:
     // Member variables
