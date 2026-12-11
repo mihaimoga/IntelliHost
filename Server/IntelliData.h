@@ -30,6 +30,7 @@ IntelliHost. If not, see <http://www.opensource.org/licenses/gpl-3.0.html>*/
 
 #include <cstdlib>
 #include <iostream>
+#include <mutex>
 #include <string>
 #include <vector>
 
@@ -66,9 +67,10 @@ public:
 /**
  * @brief Thin RAII wrapper around a single MySQL/MariaDB client connection.
  *
- * The connection is released automatically on destruction. Instances own a raw
- * MYSQL handle, so they are not safe to share between threads without
- * external synchronization.
+ * The connection is released automatically on destruction. Thread-safe: every public
+ * method serializes access to the underlying MYSQL handle with an internal
+ * recursive mutex, so one instance may be shared between threads. The class is
+ * not copyable.
  */
 class CMySQL_Database {
 public:
@@ -208,6 +210,7 @@ protected:
     MYSQL* m_pConnection;  ///< Native client handle; nullptr when not allocated.
     bool m_bIsConnected;   ///< true only after a successful Connect().
     std::string m_strVersion; ///< Server version cached by Connect(); empty if unknown.
+    mutable std::recursive_mutex m_pMutex; ///< Guards all members and serializes use of the handle.
 };
 
 #endif // INTELLIDATA_H

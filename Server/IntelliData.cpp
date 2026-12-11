@@ -56,6 +56,7 @@ CMySQL_Database::~CMySQL_Database() noexcept
 /** @copydoc CMySQL_Database::Close() */
 void CMySQL_Database::Close() noexcept
 {
+    std::lock_guard<std::recursive_mutex> lock(m_pMutex);
     // Only release the handle if one was allocated; this makes repeated calls safe
     if (m_pConnection != nullptr) {
         mysql_close(m_pConnection);
@@ -68,6 +69,7 @@ void CMySQL_Database::Close() noexcept
 /** @copydoc CMySQL_Database::IsConnected() */
 bool CMySQL_Database::IsConnected() const noexcept
 {
+    std::lock_guard<std::recursive_mutex> lock(m_pMutex);
     // Cheap accessor: no server round trip is performed
     return m_bIsConnected;
 }
@@ -75,6 +77,7 @@ bool CMySQL_Database::IsConnected() const noexcept
 /** @copydoc CMySQL_Database::GetVersion() */
 std::string CMySQL_Database::GetVersion() const noexcept
 {
+    std::lock_guard<std::recursive_mutex> lock(m_pMutex);
     std::string strVersion; // Stays empty if the query fails or we are not connected
     if (m_bIsConnected)
     {
@@ -109,6 +112,7 @@ std::string CMySQL_Database::GetVersion() const noexcept
 /** @copydoc CMySQL_Database::SetAutoCommit() */
 bool CMySQL_Database::SetAutoCommit(bool autoCommit) const noexcept
 {
+    std::lock_guard<std::recursive_mutex> lock(m_pMutex);
     // Guard against a missing connection: the native handle may be null or closed
     if (m_bIsConnected)
     {
@@ -128,6 +132,7 @@ bool CMySQL_Database::SetAutoCommit(bool autoCommit) const noexcept
 /** @copydoc CMySQL_Database::Commit() */
 void CMySQL_Database::Commit() const noexcept
 {
+    std::lock_guard<std::recursive_mutex> lock(m_pMutex);
     // Only talk to the server when a connection exists
     if (m_bIsConnected)
     {
@@ -142,6 +147,7 @@ void CMySQL_Database::Commit() const noexcept
 /** @copydoc CMySQL_Database::Rollback() */
 void CMySQL_Database::Rollback() const noexcept
 {
+    std::lock_guard<std::recursive_mutex> lock(m_pMutex);
     // Only talk to the server when a connection exists
     if (m_bIsConnected)
     {
@@ -159,6 +165,7 @@ void CMySQL_Database::Rollback() const noexcept
  */
 bool CMySQL_Database::Connect(const std::string &strHostName, const std::string &strHostPort, const std::string &strUser, const std::string &strPassword, const std::string &strDatabase)
 {
+    std::lock_guard<std::recursive_mutex> lock(m_pMutex);
     // Allocate and initialize the native MYSQL handle
     if ((m_pConnection = mysql_init(nullptr)) == nullptr)
     {
@@ -212,6 +219,7 @@ static void FetchAllResults(MYSQL* pConnection, std::vector<std::string>& strRes
 /** @copydoc CMySQL_Database::ExecuteStatement() */
 bool CMySQL_Database::ExecuteStatement(const std::string &strQuery, std::vector<std::string>& strResult) const
 {
+    std::lock_guard<std::recursive_mutex> lock(m_pMutex);
     // Stays false when not connected, so the caller can tell nothing was executed
     bool bExecuteStatement = false;
     if (m_bIsConnected)
@@ -235,6 +243,7 @@ bool CMySQL_Database::ExecuteStatement(const std::string &strQuery, std::vector<
 /** @copydoc CMySQL_Database::ExecuteStatement(const std::string&, const unsigned int&, MYSQL_BIND*, const char**, std::vector<std::string>&) const */
 bool CMySQL_Database::ExecuteStatement(const std::string &strQuery, const unsigned int &nParamCount, MYSQL_BIND *pParamBind, const char **strParamName, std::vector<std::string> &strResult) const
 {
+    std::lock_guard<std::recursive_mutex> lock(m_pMutex);
     // Stays false when not connected, so the caller can tell nothing was executed
     bool bExecuteStatement = false;
     if (m_bIsConnected)
