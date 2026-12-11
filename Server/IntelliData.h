@@ -132,13 +132,17 @@ public:
     /**
      * @brief Executes a SQL statement on the open connection.
      *
-     * The query is logged to std::cout. Any result set is not fetched, so this is
-     * intended for statements such as INSERT, UPDATE and DELETE. The query text is
-     * sent as-is; callers must escape or validate any untrusted values in it.
+     * The query text and, on success, the number of affected rows are logged to
+     * std::cout. Any result set is not fetched, so this is intended for statements
+     * such as INSERT, UPDATE and DELETE. The query text is sent as-is; callers must
+     * escape or validate any untrusted values in it. If not connected, nothing is
+     * sent to the server and false is returned.
      *
      * @param strQuery The SQL statement to run.
-     * @return true if the statement succeeded, false if not connected.
-     * @throws CMySQL_Exception if the server rejects the statement.
+     * @return true if the statement succeeded; false if not connected (a server
+     *         failure is reported by exception, never by a false return).
+     * @throws CMySQL_Exception if the server rejects the statement; the message
+     *         holds the error text reported by the client library.
      */
     bool ExecuteStatement(const std::string& strQuery) const;
 

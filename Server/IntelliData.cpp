@@ -163,10 +163,13 @@ bool CMySQL_Database::ExecuteStatement(const std::string &strQuery) const
     if (m_bIsConnected)
     {
         std::cout << "Executing query: " << strQuery << std::endl;
+        // mysql_query returns 0 on success; any result set is intentionally not fetched
         bExecuteStatement = (mysql_query(m_pConnection, strQuery.c_str()) == 0);
         // Surface server-side errors as exceptions rather than a silent false
         if (!bExecuteStatement)
             throw CMySQL_Exception(m_pConnection);
+        // Report how many rows the statement changed
+        std::cout << mysql_affected_rows(m_pConnection) << " affected row(s)"  << std::endl;
     }
     return bExecuteStatement;
 }
