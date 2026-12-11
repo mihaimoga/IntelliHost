@@ -17,7 +17,7 @@ Both programs build on Linux and Windows and share `SocketSTL` (cross-platform s
 
 ## Building
 
-Requires CMake 3.25+, a C++26-capable compiler (GCC or Clang on Linux, MSVC on Windows) and, for the server, the MySQL/MariaDB client library and headers (`mysql.h`, `libmysqlclient` or `libmariadb`).
+Requires CMake 3.25+, a C++26-capable compiler (GCC or Clang on Linux, MSVC on Windows) and, for the server, the MySQL client library and headers (`mysql.h`, `libmysqlclient`). Token storage needs a MySQL server and client library **8.0.23 or later** with the `query_attributes` component (see [Database](#database)); MariaDB is not supported for it.
 
 ```sh
 cmake -S . -B build
@@ -71,14 +71,19 @@ Start the server, then run the client:
                     [--token TOKEN] [--machine HOST:PORT]
 ```
 
-- `--generate-token` prints the user ID, machine ID and UTC time, connects to the server and prints the `TokenID` it returns.
-- `--machine HOST:PORT` overrides the server address from `IntelliHost.xml`.
+- `--help` and `--version` are only valid as the sole argument; `--version` prints `<program>v0.0.1`, and `--help` prints the usage text to stderr.
+- `--generate-token` takes no other parameters. It prints the user ID, machine ID and UTC time, connects to the server, prints the `TokenID` it returns and finally `Operation completed in N milliseconds`.
+  - User ID: on Windows the user principal name (falling back to the account name), on Linux the effective user from the password database (falling back to `$USER`).
+  - Machine ID: on Windows the fully qualified DNS name (falling back to the NetBIOS name), on Linux the kernel host name.
+  - Date and time: current UTC time as `YYYY-MM-DDTHH:MM:SSZ`.
+- `--machine HOST:PORT` overrides the server address from `IntelliHost.xml`. The last `:` separates host from port; both must be non-empty and the port numeric, otherwise the client prints `error: machine must be in HOST:PORT form`.
 - `--token` overrides the `TOKEN_ID` environment variable.
 - `--download`, `--upload` and `--delete` require `--input-file`, `--output-folder` and a token.
+- Only one action may be given; every option takes exactly one value (non-empty, not starting with `--`) and may be specified once. Parse errors print `error: ...` plus the usage text and exit with failure.
 
 ## Protocol
 
-The server listens on `ServerPort` (IPv4, TCP) and serves each accepted connection on its own detached thread. Reads wait up to 1 second for data and a failed packet is retried up to 3 times.
+The server listens on `ServerPort` (IPv4, TCP) and serves each accepted connection on its own detached thread. Reads wait up to 1 second for data and a failed packet is retried up to 3 times. Packet buffers are 64 KiB (`0x10000`), so a payload can be at most 65531 bytes. The server tracks the number of active client connections.
 
 Every message is a framed packet:
 
@@ -86,7 +91,7 @@ Every message is a framed packet:
 STX | length (2 bytes, big-endian) | payload | ETX | LRC
 ```
 
-`LRC` is the XOR of the payload bytes. The sender starts with `ENQ` and waits for `ACK`; the receiver answers each packet with `ACK`, or `NAK` when the LRC does not match (up to 3 attempts). Payload strings include their terminating null.
+`LRC` is the XOR of the payload bytes (STX, length and ETX are not included). The sender starts with `ENQ` and waits for `ACK`; the receiver answers each packet with `ACK`, or `NAK` when the LRC does not match (up to 3 attempts). Payload strings include their terminating null.
 
 Token generation conversation:
 
@@ -97,17 +102,24 @@ Token generation conversation:
 | 3 | user ID, machine ID, UTC date and time (three packets) | |
 | 4 | | `TokenID` |
 
-If the server does not recognise the protocol identifier or the command, it replies with an error message (`Error: Unknown protocol identifier` or `Error: Unknown command`) instead of `OK` and ends the conversation. The client prints that message to stderr and exits with a failure status. The server sends the token with a trailing `EOT`, which the client waits for to end the exchange. The token is a fixed-length, 64-character lowercase hexadecimal string (256 bits): an HMAC-SHA256 over the length-prefixed `UserID`, `MachineID` and `DateTime`, keyed with 256 random bits from the operating system's random source. Because the key is random and fresh for every request, the token cannot be predicted or recomputed from its (guessable) inputs; it fits the `VARCHAR(64)` `token` column in `IntelliHost.sql`.
+If the server does not recognise the protocol identifier or the command, it replies with an error message (`Error: Unknown protocol identifier` or `Error: Unknown command`) instead of `OK` and ends the conversation. If any other step fails (bad LRC after all retries, timeout), the server stops silently and closes the connection. The client prints that message to stderr and exits with a failure status. The server sends the token with a trailing `EOT`, which the client waits for to end the exchange. The token is a fixed-length, 64-character lowercase hexadecimal string (256 bits): an HMAC-SHA256 over the length-prefixed `UserID`, `MachineID` and `DateTime`, keyed with 256 random bits from the operating system's random source. Because the key is random and fresh for every request, the token cannot be predicted or recomputed from its (guessable) inputs; it fits the `VARCHAR(64)` `token` column in `IntelliHost.sql`.
 
-The server stores each token in the `username` table (`user_id`, `computer_id`, `last_updated`, `token`): it inserts a row and, if the user already has one, updates it with the new machine ID, time and token. If the database write fails, the server logs `Failed to write token to database` and sends the client a token of `#` characters instead, so a token that was never stored cannot be used.
+The server stores each token in the `username` table (`user_id`, `computer_id`, `last_updated`, `token`): it opens a database connection per request, inserts a row and, if that fails because the user already has one, updates it with the new machine ID, time (`NOW()`) and token. Values are passed as MySQL query attributes (`mysql_query_attribute_string`), never spliced into the SQL text. If the database write fails, the server logs `Failed to write token to database` and sends the client a token of `#` characters instead, so a token that was never stored cannot be used.
 
 ### Diagnostics
 
-The server logs client connections and disconnections to stdout. Failures go to stderr, prefixed `Accept Error:` (a connection could not be accepted; the server keeps running), `Server Error:` (a socket failure; fatal when binding/listening, otherwise it ends only that client's session) or `Error: invalid ServerPort:` (bad port in `IntelliHost.xml`). The client reports connection problems as `Client Error:`.
+The server logs client connections and disconnections (with peer address and port), the received `UserID`, `MachineID` and `DateTime`, and the generated `TokenID` to stdout. The client prints the same three values, `Connected to HOST:PORT...`, `Protocol acknowledged!`, `Command sent!` and the `TokenID`. Packet-level socket failures are reported as `ReadBuffer error:` / `WriteBuffer error:`. Failures go to stderr, prefixed `Accept Error:` (a connection could not be accepted; the server keeps running), `Server Error:` (a socket failure; fatal when binding/listening, otherwise it ends only that client's session) or `Error: invalid ServerPort:` (bad port in `IntelliHost.xml`). The client reports connection problems as `Client Error:`.
 
 ## Database
 
 `IntelliHost.sql` (re)creates the MySQL tables `username` (user, machine and token, with unique indexes on `user_id` and `token`), `filename` (file path, size, owner and SHA-256) and `filedata` (file content). Running it drops any existing tables with those names. The server connects using the settings in `IntelliHost.xml` for each token request and currently only uses `username`; database errors are logged to stderr as `MySQL Error:`.
+
+The server's MySQL access goes through `Server/IntelliData.h`: `CMySQL_Database` is a thin RAII wrapper around one connection (not thread-safe, so each request uses its own) offering `Connect` (enables autocommit), `Close`, `IsConnected`, `GetVersion`, `SetAutoCommit`, `Commit`, `Rollback` and two `ExecuteStatement` overloads (plain, and with bound query attributes). Failures are thrown as `CMySQL_Exception`, which carries the client library's error text. Token storage uses the attribute overload, which requires:
+
+- MySQL server and client library 8.0.23 or later (not MariaDB);
+- the component installed once by an administrator: `INSTALL COMPONENT 'file://component_query_attributes';`
+
+Without it, statements fail with `FUNCTION mysql_query_attribute_string does not exist` (ERROR 1305).
 
 ## Contributing and security
 
