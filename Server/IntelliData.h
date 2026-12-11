@@ -161,8 +161,8 @@ public:
      * validate any untrusted values in it. If not connected, nothing is sent to
      * the server, strResult is left untouched and false is returned.
      *
-     * @note Row values are read with an index that advances for every row, so
-     *       the column read grows with each row rather than always being the first.
+     * @note All columns of all rows (and of every result set of a multi-statement
+     *       query) are appended row by row.
      *       Statements that return no result set (INSERT, UPDATE, DELETE) succeed
      *       and leave strResult empty.
      *
@@ -180,8 +180,7 @@ public:
      *
      * Binds the parameters with mysql_bind_param(), sends the query with
      * mysql_real_query(), logs the affected row count to std::cout, then fills
-     * strResult (cleared first) like the plain overload, including the
-     * per-row column index behavior. If not connected, nothing is sent,
+     * strResult (cleared first) like the plain overload. If not connected, nothing is sent,
      * strResult is left untouched and false is returned.
      *
      * @param strQuery      The SQL statement to run.

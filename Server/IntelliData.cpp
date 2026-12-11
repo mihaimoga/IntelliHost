@@ -183,6 +183,32 @@ bool CMySQL_Database::Connect(const std::string &strHostName, const std::string 
     return SetAutoCommit(true);
 }
 
+/**
+ * @brief Collects every column of every row of every result set (row-major).
+ * @param pConnection Open connection with pending results.
+ * @param strResult   Cleared first, then receives the values; NULL columns become empty strings.
+ */
+static void FetchAllResults(MYSQL* pConnection, std::vector<std::string>& strResult)
+{
+    // Discard any previous content so only this call's results are returned
+    strResult.clear();
+    do
+    {
+        // nullptr for statements without a result set
+        if (MYSQL_RES* pResult = mysql_store_result(pConnection))
+        {
+            const unsigned int nColumns = mysql_num_fields(pResult);
+            while (const MYSQL_ROW pRow = mysql_fetch_row(pResult))
+            {
+                // Flatten each row; NULL values are stored as empty strings
+                for (unsigned int nColumn = 0; nColumn < nColumns; nColumn++)
+                    strResult.emplace_back(pRow[nColumn] != nullptr ? pRow[nColumn] : "");
+            }
+            mysql_free_result(pResult);
+        }
+    } while (mysql_next_result(pConnection) == 0); // 0 means another result is available
+}
+
 /** @copydoc CMySQL_Database::ExecuteStatement() */
 bool CMySQL_Database::ExecuteStatement(const std::string &strQuery, std::vector<std::string>& strResult) const
 {
@@ -200,17 +226,8 @@ bool CMySQL_Database::ExecuteStatement(const std::string &strQuery, std::vector<
         // Report how many rows the statement changed
         std::cout << mysql_affected_rows(m_pConnection) << " affected row(s)"  << std::endl;
 
-        strResult.clear();
-        // Fetch the full result set into client memory; nullptr for statements without one
-        if (MYSQL_RES* pResult = mysql_store_result(m_pConnection))
-        {
-            int nRow = 0; // Column index; advances per row (see @note in the header)
-            while (const MYSQL_ROW pRow = mysql_fetch_row(pResult))
-            {
-                strResult.emplace_back(pRow[nRow++]);
-            }
-            mysql_free_result(pResult); // Result sets must always be freed
-        }
+        // Gather all result sets produced by the statement
+        FetchAllResults(m_pConnection, strResult);
     }
     return bExecuteStatement;
 }
@@ -235,17 +252,8 @@ bool CMySQL_Database::ExecuteStatement(const std::string &strQuery, const unsign
         // Report how many rows the statement changed
         std::cout << mysql_affected_rows(m_pConnection) << " affected row(s)"  << std::endl;
 
-        strResult.clear();
-        // Fetch the full result set into client memory; nullptr for statements without one
-        if (MYSQL_RES* pResult = mysql_store_result(m_pConnection))
-        {
-            int nRow = 0; // Column index; advances per row (see @note in the header)
-            while (const MYSQL_ROW pRow = mysql_fetch_row(pResult))
-            {
-                strResult.emplace_back(pRow[nRow++]);
-            }
-            mysql_free_result(pResult); // Result sets must always be freed
-        }
+        // Gather all result sets produced by the statement
+        FetchAllResults(m_pConnection, strResult);
     }
     return bExecuteStatement;
 }
