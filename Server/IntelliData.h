@@ -121,7 +121,8 @@ public:
      * @param strUser     User name used to authenticate.
      * @param strPassword Password used to authenticate.
      * @param strDatabase Default database (schema) to select.
-     * @return true on success, false if mysql_init failed.
+     * @return true if connected and autocommit was enabled, false if mysql_init failed
+     *         or enabling autocommit failed.
      * @throws CMySQL_Exception if the connection attempt fails.
      * @throws std::invalid_argument if strHostPort is not numeric.
      * @throws std::out_of_range if strHostPort does not fit in an int.

@@ -151,8 +151,8 @@ bool CMySQL_Database::Connect(const std::string &strHostName, const std::string 
     // Cache the server version for later use
     m_strVersion = GetVersion();
 
-    // Report the connection state to the caller
-    return m_bIsConnected;
+    // Default to autocommit mode; the result of enabling it is the overall result
+    return SetAutoCommit(true);
 }
 
 /** @copydoc CMySQL_Database::ExecuteStatement() */
