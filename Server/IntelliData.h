@@ -111,6 +111,20 @@ public:
     // Methods
 
     /**
+     * @brief Commits the current transaction.
+     *
+     * Does nothing if not connected. A failure is reported on std::cerr, not thrown.
+     */
+    void Commit() const noexcept;
+
+    /**
+     * @brief Rolls back the current transaction.
+     *
+     * Does nothing if not connected. A failure is reported on std::cerr, not thrown.
+     */
+    void Rollback() const noexcept;
+
+    /**
      * @brief Opens a connection to a MySQL/MariaDB server.
      *
      * A failed mysql_init() is reported on std::cerr and returns false; a failed

@@ -125,6 +125,34 @@ bool CMySQL_Database::SetAutoCommit(bool autoCommit) const noexcept
     return false;
 }
 
+/** @copydoc CMySQL_Database::Commit() */
+void CMySQL_Database::Commit() const noexcept
+{
+    // Only talk to the server when a connection exists
+    if (m_bIsConnected)
+    {
+        // mysql_commit returns non-zero on failure; report instead of throwing (noexcept)
+        if (mysql_commit(m_pConnection) != 0)
+        {
+            std::cerr << "MySQL Error: " << mysql_error(m_pConnection) << std::endl;
+        }
+    }
+}
+
+/** @copydoc CMySQL_Database::Rollback() */
+void CMySQL_Database::Rollback() const noexcept
+{
+    // Only talk to the server when a connection exists
+    if (m_bIsConnected)
+    {
+        // mysql_rollback returns non-zero on failure; report instead of throwing (noexcept)
+        if (mysql_rollback(m_pConnection) != 0)
+        {
+            std::cerr << "MySQL Error: " << mysql_error(m_pConnection) << std::endl;
+        }
+    }
+}
+
 /**
  * @copydoc CMySQL_Database::Connect()
  * @note std::stoi may throw on an invalid port; the exception propagates to the caller.
@@ -134,7 +162,7 @@ bool CMySQL_Database::Connect(const std::string &strHostName, const std::string 
     // Allocate and initialize the native MYSQL handle
     if ((m_pConnection = mysql_init(nullptr)) == nullptr)
     {
-        std::cerr << "MySQL Error: mysql_init failed" << std::endl;
+        std::cerr << "MySQL Error: " << mysql_error(m_pConnection) << std::endl;
         return false;
     }
     // Perform the actual connection (no unix socket, no client flags)
