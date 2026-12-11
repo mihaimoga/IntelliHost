@@ -162,7 +162,7 @@ bool CMySQL_Database::Connect(const std::string &strHostName, const std::string 
     // Allocate and initialize the native MYSQL handle
     if ((m_pConnection = mysql_init(nullptr)) == nullptr)
     {
-        std::cerr << "MySQL Error: " << mysql_error(m_pConnection) << std::endl;
+        std::cerr << "MySQL Error: mysql_init failed" << std::endl;
         return false;
     }
     // Perform the actual connection (no unix socket, no client flags)
