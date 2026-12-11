@@ -15,13 +15,13 @@ IntelliHost. If not, see <http://www.opensource.org/licenses/gpl-3.0.html>*/
 
 /**
  * @file IntelliData.cpp
- * @brief Implementation of CDatabaseSTL, a thin MySQL/MariaDB connection wrapper.
+ * @brief Implementation of CMySQL_Exception and CMySQL_Database, thin MySQL/MariaDB wrappers.
  */
 
 #include "IntelliData.h"
 
 
-/** @copydoc CMysqlException::CMysqlException(MYSQL*) */
+/** @copydoc CMySQL_Exception::CMySQL_Exception(MYSQL*) */
 CMySQL_Exception::CMySQL_Exception(MYSQL* pConnection) noexcept
 {
     // Capture the message now: the connection may be closed before it is read
@@ -31,14 +31,14 @@ CMySQL_Exception::CMySQL_Exception(MYSQL* pConnection) noexcept
     }
 }
 
-/** @copydoc CMysqlException::GetErrorMessage() */
+/** @copydoc CMySQL_Exception::GetErrorMessage() */
 bool CMySQL_Exception::GetErrorMessage(std::string& strError) const {
     // Hand back the message captured in the constructor (empty if none)
     strError = _strError;
     return true;
 }
 
-/** @copydoc CDatabaseSTL::CDatabaseSTL() */
+/** @copydoc CMySQL_Database::CMySQL_Database() */
 CMySQL_Database::CMySQL_Database() noexcept
 {
     // Start disconnected with no native handle allocated
@@ -46,14 +46,14 @@ CMySQL_Database::CMySQL_Database() noexcept
     m_bIsConnected = false;
 }
 
-/** @copydoc CDatabaseSTL::~CMySQL_Database() */
+/** @copydoc CMySQL_Database::~CMySQL_Database() */
 CMySQL_Database::~CMySQL_Database() noexcept
 {
     // Ensure the native handle is never leaked
     Close();
 }
 
-/** @copydoc CDatabaseSTL::Close() */
+/** @copydoc CMySQL_Database::Close() */
 void CMySQL_Database::Close() noexcept
 {
     // Only release the handle if one was allocated; this makes repeated calls safe
@@ -65,14 +65,14 @@ void CMySQL_Database::Close() noexcept
     }
 }
 
-/** @copydoc CDatabaseSTL::IsConnected() */
+/** @copydoc CMySQL_Database::IsConnected() */
 bool CMySQL_Database::IsConnected() const noexcept
 {
     // Cheap accessor: no server round trip is performed
     return m_bIsConnected;
 }
 
-/** @copydoc CDatabaseSTL::GetVersion() */
+/** @copydoc CMySQL_Database::GetVersion() */
 std::string CMySQL_Database::GetVersion() const noexcept
 {
     std::string strVersion; // Stays empty if the query fails or we are not connected
@@ -106,8 +106,27 @@ std::string CMySQL_Database::GetVersion() const noexcept
     return strVersion;
 }
 
+/** @copydoc CMySQL_Database::SetAutoCommit() */
+bool CMySQL_Database::SetAutoCommit(bool autoCommit) const noexcept
+{
+    // Guard against a missing connection: the native handle may be null or closed
+    if (m_bIsConnected)
+    {
+        if (autoCommit)
+        {
+            // Flush any open transaction so no work is lost when switching modes
+            mysql_commit(m_pConnection);
+            return (mysql_autocommit(m_pConnection, 1) == 0);
+        }
+        // Manual mode: caller is responsible for committing or rolling back
+        return (mysql_autocommit(m_pConnection, 0) == 0);
+    }
+    // Not connected: nothing to change
+    return false;
+}
+
 /**
- * @copydoc CDatabaseSTL::Connect()
+ * @copydoc CMySQL_Database::Connect()
  * @note std::stoi may throw on an invalid port; the exception propagates to the caller.
  */
 bool CMySQL_Database::Connect(const std::string &strHostName, const std::string &strHostPort, const std::string &strUser, const std::string &strPassword, const std::string &strDatabase)
@@ -123,7 +142,7 @@ bool CMySQL_Database::Connect(const std::string &strHostName, const std::string 
             strDatabase.c_str(), static_cast<unsigned int>(std::stoi(strHostPort)), nullptr, 0) == nullptr)
     {
         // Throw by value: the exception copies the message before the handle can be released.
-        // Note: _pConnection is left allocated; Close() (or the destructor) must free it.
+        // Note: m_pConnection is left allocated; Close() (or the destructor) must free it.
         throw CMySQL_Exception(m_pConnection);
     }
     std::cout << "Connected to MySQL database " << strHostName << ":" << strHostPort << "/" << strDatabase << std::endl;
@@ -136,7 +155,7 @@ bool CMySQL_Database::Connect(const std::string &strHostName, const std::string 
     return m_bIsConnected;
 }
 
-/** @copydoc CDatabaseSTL::ExecuteStatement() */
+/** @copydoc CMySQL_Database::ExecuteStatement() */
 bool CMySQL_Database::ExecuteStatement(const std::string &strQuery) const
 {
     // Stays false when not connected, so the caller can tell nothing was executed

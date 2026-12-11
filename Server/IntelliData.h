@@ -15,7 +15,7 @@ IntelliHost. If not, see <http://www.opensource.org/licenses/gpl-3.0.html>*/
 
 /**
  * @file IntelliData.h
- * @brief Declaration of CDatabaseSTL, a thin MySQL/MariaDB connection wrapper.
+ * @brief Declaration of CMySQL_Exception and CMySQL_Database, thin MySQL/MariaDB connection wrapper.
  */
 
 #ifndef INTELLIDATA_H
@@ -97,13 +97,24 @@ public:
      */
     [[nodiscard]] std::string GetVersion() const noexcept;
 
+    /**
+     * @brief Enables or disables autocommit mode on the connection.
+     *
+     * When enabling, any pending transaction is committed first. The connection
+     * state is checked first; if not connected, nothing is done.
+     *
+     * @param autoCommit true to enable autocommit, false to start manual transaction mode.
+     * @return true if the mode was changed successfully, false if not connected or the change failed.
+     */
+    [[nodiscard]] bool SetAutoCommit(bool autoCommit) const noexcept;
+
     // Methods
 
     /**
      * @brief Opens a connection to a MySQL/MariaDB server.
      *
      * A failed mysql_init() is reported on std::cerr and returns false; a failed
-     * mysql_real_connect() is reported by throwing CMysqlException.
+     * mysql_real_connect() is reported by throwing CMySQL_Exception.
      *
      * @param strHostName Server host name or IP address.
      * @param strHostPort Server TCP port as a decimal string (must be numeric).
