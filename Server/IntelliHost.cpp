@@ -443,13 +443,35 @@ namespace {
 		{
 			std::vector<std::string> strResult;
 			// last_updated is stamped by the server clock
-			const std::string strQuery = "INSERT INTO `username` (`user_id`, `computer_id`, `last_updated`, `token`) VALUES ('" + strUserID + "','" + strComputerID + "', NOW(), '" + strTokenID + "');";
-			if (pDatabase.ExecuteStatement(strQuery, strResult))
+			// Values travel as query attributes, so they are never spliced into the SQL text
+			unsigned long nUserLen = static_cast<unsigned long>(strUserID.length());
+			unsigned long nComputerLen = static_cast<unsigned long>(strComputerID.length());
+			unsigned long nTokenLen = static_cast<unsigned long>(strTokenID.length());
+			MYSQL_BIND pBind[3] = {};
+			pBind[0].buffer_type = MYSQL_TYPE_STRING;
+			pBind[0].buffer = const_cast<char*>(strUserID.c_str());
+			pBind[0].buffer_length = nUserLen;
+			pBind[0].length = &nUserLen;
+			pBind[1].buffer_type = MYSQL_TYPE_STRING;
+			pBind[1].buffer = const_cast<char*>(strComputerID.c_str());
+			pBind[1].buffer_length = nComputerLen;
+			pBind[1].length = &nComputerLen;
+			pBind[2].buffer_type = MYSQL_TYPE_STRING;
+			pBind[2].buffer = const_cast<char*>(strTokenID.c_str());
+			pBind[2].buffer_length = nTokenLen;
+			pBind[2].length = &nTokenLen;
+			const char* strName[3] = { "user_id", "computer_id", "token" };
+			const unsigned int nParamCount = 3;
+			const std::string strQuery = "INSERT INTO `username` (`user_id`, `computer_id`, `last_updated`, `token`) VALUES (mysql_query_attribute_string('user_id'), mysql_query_attribute_string('computer_id'), NOW(), mysql_query_attribute_string('token'));";
+			if (pDatabase.ExecuteStatement(strQuery, nParamCount, pBind, strName, strResult))
 				return true;
 		}
 		// A failed insert (e.g. duplicate user_id) is not fatal: the caller falls back to UpdateToken
 		catch (CMySQL_Exception& ex)
 		{
+			std::string strError;
+			ex.GetErrorMessage(strError);
+			std::cerr << "MySQL Error: " << strError << std::endl;
 			return false;
 		}
 		return false;
@@ -469,13 +491,35 @@ namespace {
 		{
 			std::vector<std::string> strResult;
 			// The row is located by user_id; last_updated is not touched here
-			const std::string strQuery = "UPDATE `username` SET `computer_id` = '" + strComputerID + "', `last_updated` = NOW(), `token` = '" + strTokenID + "' WHERE `user_id` = '" + strUserID + "';";
-			if (pDatabase.ExecuteStatement(strQuery, strResult))
+			// Values travel as query attributes, so they are never spliced into the SQL text
+			unsigned long nUserLen = static_cast<unsigned long>(strUserID.length());
+			unsigned long nComputerLen = static_cast<unsigned long>(strComputerID.length());
+			unsigned long nTokenLen = static_cast<unsigned long>(strTokenID.length());
+			MYSQL_BIND pBind[3] = {};
+			pBind[0].buffer_type = MYSQL_TYPE_STRING;
+			pBind[0].buffer = const_cast<char*>(strUserID.c_str());
+			pBind[0].buffer_length = nUserLen;
+			pBind[0].length = &nUserLen;
+			pBind[1].buffer_type = MYSQL_TYPE_STRING;
+			pBind[1].buffer = const_cast<char*>(strComputerID.c_str());
+			pBind[1].buffer_length = nComputerLen;
+			pBind[1].length = &nComputerLen;
+			pBind[2].buffer_type = MYSQL_TYPE_STRING;
+			pBind[2].buffer = const_cast<char*>(strTokenID.c_str());
+			pBind[2].buffer_length = nTokenLen;
+			pBind[2].length = &nTokenLen;
+			const char* strName[3] = { "user_id", "computer_id", "token" };
+			const unsigned int nParamCount = 3;
+			const std::string strQuery = "UPDATE `username` SET `computer_id` = mysql_query_attribute_string('computer_id'), `last_updated` = NOW(), `token` = mysql_query_attribute_string('token') WHERE `user_id` = mysql_query_attribute_string('user_id');";
+			if (pDatabase.ExecuteStatement(strQuery, nParamCount, pBind, strName, strResult))
 				return true;
 		}
 		// A database error (e.g. unknown user or lost connection) is reported as false
 		catch (CMySQL_Exception& ex)
 		{
+			std::string strError;
+			ex.GetErrorMessage(strError);
+			std::cerr << "MySQL Error: " << strError << std::endl;
 			return false;
 		}
 		return false;

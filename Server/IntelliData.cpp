@@ -244,6 +244,7 @@ bool CMySQL_Database::ExecuteStatement(const std::string &strQuery, const unsign
         if (!bExecuteStatement)
             throw CMySQL_Exception(m_pConnection);
 
+        std::cout << "Executing query: " << strQuery << std::endl;
         // Send the query using its explicit length (binary safe)
         bExecuteStatement = (mysql_real_query(m_pConnection, strQuery.c_str(), strQuery.length()) == 0);
         if (!bExecuteStatement)

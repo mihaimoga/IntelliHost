@@ -183,6 +183,16 @@ public:
      * strResult (cleared first) like the plain overload. If not connected, nothing is sent,
      * strResult is left untouched and false is returned.
      *
+     * @note The attributes are read in SQL with mysql_query_attribute_string(),
+     *       which is provided by the MySQL "query_attributes" component, not
+     *       core SQL. Without it the server fails with "FUNCTION
+     *       mysql_query_attribute_string does not exist" (ERROR 1305). Requirements:
+     *       - MySQL server and client library 8.0.23 or later (not MariaDB).
+     *       - The component installed once by an admin:
+     *         INSTALL COMPONENT 'file://component_query_attributes';
+     *       - Attribute names in strParamName must match the names used in the SQL
+     *         exactly; a missing attribute yields NULL.
+     *
      * @param strQuery      The SQL statement to run.
      * @param nParamCount   Number of entries in pParamBind and strParamName.
      * @param pParamBind    Array of bind descriptors; must stay valid for the call.
