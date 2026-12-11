@@ -31,6 +31,7 @@ IntelliHost. If not, see <http://www.opensource.org/licenses/gpl-3.0.html>*/
 #include <cstdlib>
 #include <iostream>
 #include <string>
+#include <vector>
 
 /**
  * @brief Exception type carrying a MySQL/MariaDB error code.
@@ -90,10 +91,11 @@ public:
     /**
      * @brief Queries the server version using "SELECT VERSION()".
      *
-     * Also prints the server and client library versions to std::cout.
-     * Returns an empty string (and logs an error) if not connected.
+     * Prints the server version (when obtained) and the client library version
+     * to std::cout. Query failures are logged to std::cerr, not thrown. When not
+     * connected, no query is sent and only the client version is printed.
      *
-     * @return The server version string, or an empty string if the query failed.
+     * @return The server version string, or an empty string if not connected or the query failed.
      */
     [[nodiscard]] std::string GetVersion() const noexcept;
 
@@ -147,18 +149,24 @@ public:
      * @brief Executes a SQL statement on the open connection.
      *
      * The query text and, on success, the number of affected rows are logged to
-     * std::cout. Any result set is not fetched, so this is intended for statements
-     * such as INSERT, UPDATE and DELETE. The query text is sent as-is; callers must
-     * escape or validate any untrusted values in it. If not connected, nothing is
-     * sent to the server and false is returned.
+     * std::cout. strResult is cleared, then filled with the values of the
+     * result set, if any. The query text is sent as-is; callers must escape or
+     * validate any untrusted values in it. If not connected, nothing is sent to
+     * the server, strResult is left untouched and false is returned.
+     *
+     * @note Row values are read with an index that advances for every row, so
+     *       the column read grows with each row rather than always being the first.
+     *       Statements that return no result set (INSERT, UPDATE, DELETE) succeed
+     *       and leave strResult empty.
      *
      * @param strQuery The SQL statement to run.
+     * @param strResult Receives the fetched values (cleared first).
      * @return true if the statement succeeded; false if not connected (a server
      *         failure is reported by exception, never by a false return).
      * @throws CMySQL_Exception if the server rejects the statement; the message
-     *         holds the error text reported by the client library.
+     *         holds the client library's error text.
      */
-    bool ExecuteStatement(const std::string& strQuery) const;
+    bool ExecuteStatement(const std::string& strQuery, std::vector<std::string>& strResult) const;
 
 protected:
     // Member variables

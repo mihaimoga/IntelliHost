@@ -78,7 +78,7 @@ std::string g_strPassword;
 #define ACK 0x06  // Acknowledgment - confirms successful receipt
 #define NAK 0x15  // Negative Acknowledgment - indicates transmission error
 
-// Provide the Win32 memory helpers on other platforms
+// Provide the Win32 memory helpers (zero, copy, move) on other platforms
 #ifndef _WIN32
 #define ZeroMemory(p, n) memset((p), 0, (n))
 #define CopyMemory(d, s, n) memcpy((d), (s), (n))
@@ -441,9 +441,10 @@ namespace {
 	{
 		try
 		{
+			std::vector<std::string> strResult;
 			// last_updated is stamped by the server clock
 			const std::string strQuery = "INSERT INTO `username` (`user_id`, `computer_id`, `last_updated`, `token`) VALUES ('" + strUserID + "','" + strComputerID + "', NOW(), '" + strTokenID + "');";
-			if (pDatabase.ExecuteStatement(strQuery))
+			if (pDatabase.ExecuteStatement(strQuery, strResult))
 				return true;
 		}
 		// A failed insert (e.g. duplicate user_id) is not fatal: the caller falls back to UpdateToken
@@ -466,11 +467,13 @@ namespace {
 	{
 		try
 		{
+			std::vector<std::string> strResult;
 			// The row is located by user_id; last_updated is not touched here
 			const std::string strQuery = "UPDATE `username` SET `computer_id` = '" + strComputerID + "', `last_updated` = NOW(), `token` = '" + strTokenID + "' WHERE `user_id` = '" + strUserID + "';";
-			if (pDatabase.ExecuteStatement(strQuery))
+			if (pDatabase.ExecuteStatement(strQuery, strResult))
 				return true;
 		}
+		// A database error (e.g. unknown user or lost connection) is reported as false
 		catch (CMySQL_Exception& ex)
 		{
 			return false;
