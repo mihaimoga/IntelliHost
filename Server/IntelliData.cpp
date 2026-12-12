@@ -272,7 +272,7 @@ bool CMySQL_Database::Execute(const std::string &strQuery, const unsigned int &n
     return bExecuteStatement;
 }
 
-/** @copydoc CMySQL_Database::Execute(const std::string&, const unsigned int&, MYSQL_BIND*, const char**, std::vector<std::string>&, std::function<bool()>&, std::function<bool()>&) */
+/** @copydoc CMySQL_Database::Execute(const std::string&, const unsigned int&, MYSQL_BIND*, const char**, std::vector<std::string>&, const std::function<bool()>&, const std::function<bool()>&) */
 bool CMySQL_Database::Execute(const std::string& strStatement, const unsigned int& nParamCount, MYSQL_BIND* pParamBind, const char** strParamName, std::vector<std::string>& /*strResult*/,
     const std::function<bool()> &pfnBeforeCallback,
     const std::function<bool()> &pfnAfterCallback)
@@ -280,62 +280,65 @@ bool CMySQL_Database::Execute(const std::string& strStatement, const unsigned in
     std::lock_guard<std::recursive_mutex> lock(m_pMutex);
     // Stays false when not connected, so the caller can tell nothing was executed
     bool bExecuteStatement = false;
-    // Returns nullptr on out-of-memory; the caller sees that as false
-    m_pStatement = mysql_stmt_init(m_pConnection);
-    bExecuteStatement = (m_pStatement != nullptr);
-
-    if (m_pStatement != nullptr)
+    if (m_bIsConnected)
     {
-        // Explicit length keeps the call binary safe
-        bExecuteStatement = (mysql_stmt_prepare(m_pStatement, strStatement.c_str(), strStatement.length()) == 0);
-        if (bExecuteStatement)
+        // Returns nullptr on out-of-memory; the caller sees that as false
+        m_pStatement = mysql_stmt_init(m_pConnection);
+        bExecuteStatement = (m_pStatement != nullptr);
+
+        if (m_pStatement != nullptr)
         {
-            std::cout << mysql_stmt_param_count(m_pStatement) << " total parameter(s)" << std::endl;
-            if ((nParamCount > 0) && (pfnBeforeCallback != nullptr))
+            // Explicit length keeps the call binary safe
+            bExecuteStatement = (mysql_stmt_prepare(m_pStatement, strStatement.c_str(), strStatement.length()) == 0);
+            if (bExecuteStatement)
             {
-                // The callback lets the caller refill the bound buffers before each bind
-                while (pfnBeforeCallback() && bExecuteStatement)
+                std::cout << mysql_stmt_param_count(m_pStatement) << " total parameter(s)" << std::endl;
+                if ((nParamCount > 0) && (pfnBeforeCallback != nullptr))
                 {
-                    // Bind by name; returns 0 on success
-                    bExecuteStatement = (mysql_stmt_bind_named_param(m_pStatement, pParamBind, nParamCount, strParamName) == 0);
-                    if (bExecuteStatement)
+                    // The callback lets the caller refill the bound buffers before each bind
+                    while (pfnBeforeCallback() && bExecuteStatement)
                     {
-                        std::cout << "Parameters bound successfully" << std::endl;
-                        // Run the prepared statement with the currently bound parameters
-                        bExecuteStatement = (mysql_stmt_execute(m_pStatement) == 0);
+                        // Bind by name; returns 0 on success
+                        bExecuteStatement = (mysql_stmt_bind_named_param(m_pStatement, pParamBind, nParamCount, strParamName) == 0);
                         if (bExecuteStatement)
                         {
-                            std::cout << mysql_stmt_affected_rows(m_pStatement) << " total affected row(s)" << std::endl;
-                            // Optional hook for post-execution work (e.g. reading generated ids)
-                            if ((pfnAfterCallback != nullptr) && pfnAfterCallback())
+                            std::cout << "Parameters bound successfully" << std::endl;
+                            // Run the prepared statement with the currently bound parameters
+                            bExecuteStatement = (mysql_stmt_execute(m_pStatement) == 0);
+                            if (bExecuteStatement)
                             {
-                                std::cout << "Callback executed successfully" << std::endl;
+                                std::cout << mysql_stmt_affected_rows(m_pStatement) << " total affected row(s)" << std::endl;
+                                // Optional hook for post-execution work (e.g. reading generated ids)
+                                if ((pfnAfterCallback != nullptr) && pfnAfterCallback())
+                                {
+                                    std::cout << "Callback executed successfully" << std::endl;
+                                }
+                            }
+                            else
+                            {
+                                std::cerr << "Failed to execute statement: " << mysql_stmt_error(m_pStatement) << std::endl;
                             }
                         }
                         else
                         {
-                            std::cerr << "Failed to execute statement: " << mysql_stmt_error(m_pStatement) << std::endl;
+                            std::cerr << "Failed to bind parameters: " << mysql_stmt_error(m_pStatement) << std::endl;
                         }
-                    }
-                    else
-                    {
-                        std::cerr << "Failed to bind parameters: " << mysql_stmt_error(m_pStatement) << std::endl;
                     }
                 }
             }
+            else
+            {
+                std::cerr << "Failed to prepare statement: " << mysql_stmt_error(m_pStatement) << std::endl;
+            }
         }
-        else
-        {
-            std::cerr << "Failed to prepare statement: " << mysql_stmt_error(m_pStatement) << std::endl;
-        }
-    }
 
-    if (m_pStatement != nullptr)
-    {
-        // Always release the handle; its close status is ignored so the
-        // prepare/bind/execute result above is what the caller receives
-        mysql_stmt_close(m_pStatement);
-        m_pStatement = nullptr;
+        if (m_pStatement != nullptr)
+        {
+            // Always release the handle; its close status is ignored so the
+            // prepare/bind/execute result above is what the caller receives
+            mysql_stmt_close(m_pStatement);
+            m_pStatement = nullptr;
+        }
     }
 
     return bExecuteStatement;

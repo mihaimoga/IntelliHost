@@ -88,7 +88,7 @@ public:
     /**
      * @brief Closes the connection (if open) and resets the connected state.
      *
-     * Safe to call repeatedly. Also frees a handle left allocated by a failed Connect().
+     * Safe to call repeatedly. Logs a message to std::cout when a connection is closed. Also frees a handle left allocated by a failed Connect().
      */
     void Close() noexcept;
 
@@ -215,9 +215,9 @@ public:
      * parameters by name (mysql_stmt_bind_named_param()) so the caller can refill
      * pParamBind on each iteration. Executes the statement, then invokes
      * pfnAfterCallback. Failures are reported on std::cerr, not thrown. The
-     * statement handle is always closed before returning. Unlike the other
-     * overloads this one is non-const, and does not check the connected state;
-     * it must only be called on an open connection.
+     * statement handle is always closed before returning. If not connected,
+     * nothing is sent and false is returned. Unlike the other overloads this
+     * one is non-const.
      *
      * @note Result sets are not fetched; strResult is not modified.
      * @note The result of closing the statement handle is ignored; the return
@@ -232,7 +232,8 @@ public:
      *                          Ignored if empty or nParamCount is 0.
      * @param pfnAfterCallback  Called after a successful execution; may be empty.
      * @return true if the statement was prepared, bound (if requested) and executed
-     *         successfully; false if allocation, preparing, binding or execution failed.
+     *         successfully; false if not connected, or if allocation, preparing,
+     *         binding or execution failed.
      */
     bool Execute(const std::string& strStatement, const unsigned int& nParamCount, MYSQL_BIND* pParamBind, const char** strParamName, std::vector<std::string>& strResult,
         const std::function<bool()>& pfnBeforeCallback,
