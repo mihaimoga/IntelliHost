@@ -43,6 +43,7 @@ CMySQL_Database::CMySQL_Database() noexcept
 {
     // Start disconnected with no native handle allocated
     m_pConnection = nullptr;
+    m_pStatement = nullptr;
     m_bIsConnected = false;
 }
 
@@ -216,7 +217,7 @@ static void FetchAllResults(MYSQL* pConnection, std::vector<std::string>& strRes
     } while (mysql_next_result(pConnection) == 0); // 0 means another result is available
 }
 
-/** @copydoc CMySQL_Database::ExecuteStatement() */
+/** @copydoc CMySQL_Database::Execute(const std::string&, std::vector<std::string>&) const */
 bool CMySQL_Database::Execute(const std::string &strQuery, std::vector<std::string>& strResult) const
 {
     std::lock_guard<std::recursive_mutex> lock(m_pMutex);
@@ -240,7 +241,7 @@ bool CMySQL_Database::Execute(const std::string &strQuery, std::vector<std::stri
     return bExecuteStatement;
 }
 
-/** @copydoc CMySQL_Database::ExecuteStatement(const std::string&, const unsigned int&, MYSQL_BIND*, const char**, std::vector<std::string>&) const */
+/** @copydoc CMySQL_Database::Execute(const std::string&, const unsigned int&, MYSQL_BIND*, const char**, std::vector<std::string>&) const */
 bool CMySQL_Database::Execute(const std::string &strQuery, const unsigned int &nParamCount, MYSQL_BIND *pParamBind, const char **strParamName, std::vector<std::string> &strResult) const
 {
     std::lock_guard<std::recursive_mutex> lock(m_pMutex);
@@ -264,6 +265,92 @@ bool CMySQL_Database::Execute(const std::string &strQuery, const unsigned int &n
 
         // Gather all result sets produced by the statement
         FetchAllResults(m_pConnection, strResult);
+    }
+    return bExecuteStatement;
+}
+
+/** @copydoc CMySQL_Database::Create() */
+bool CMySQL_Database::Create()
+{
+    std::lock_guard<std::recursive_mutex> lock(m_pMutex);
+    // Returns nullptr on out-of-memory; the caller sees that as false
+    m_pStatement = mysql_stmt_init(m_pConnection);
+    return (m_pStatement != nullptr);
+}
+
+/** @copydoc CMySQL_Database::Delete() */
+bool CMySQL_Database::Delete()
+{
+    std::lock_guard<std::recursive_mutex> lock(m_pMutex);
+    // mysql_stmt_close returns 0 on success
+    bool bExecuteStatement = (mysql_stmt_close(m_pStatement) == 0);
+    // The handle is invalid after closing, whatever the outcome
+    m_pStatement = nullptr;
+    return bExecuteStatement;
+}
+
+/** @copydoc CMySQL_Database::Prepare() */
+bool CMySQL_Database::Prepare(const std::string& strStatement) const
+{
+    std::lock_guard<std::recursive_mutex> lock(m_pMutex);
+    // Stays false when no statement handle exists (Create() not called)
+    bool bExecuteStatement = false;
+    if (m_pStatement != nullptr)
+    {
+        // Explicit length keeps the call binary safe
+        bExecuteStatement = (mysql_stmt_prepare(m_pStatement, strStatement.c_str(), strStatement.length()) == 0);
+        if (bExecuteStatement)
+        {
+            std::cout << mysql_stmt_param_count(m_pStatement) << "total parameter(s)" << std::endl;
+        }
+        else
+        {
+            std::cerr << "Failed to prepare statement: " << mysql_stmt_error(m_pStatement) << std::endl;
+        }
+    }
+    return bExecuteStatement;
+}
+
+/** @copydoc CMySQL_Database::Bind() */
+bool CMySQL_Database::Bind(const unsigned int& nParamCount, MYSQL_BIND* pParamBind, const char** strParamName) const
+{
+    std::lock_guard<std::recursive_mutex> lock(m_pMutex);
+    // Stays false when no statement handle exists
+    bool bExecuteStatement = false;
+    if (m_pStatement != nullptr)
+    {
+        // Bind by name; returns 0 on success
+        bExecuteStatement = (mysql_stmt_bind_named_param(m_pStatement, pParamBind, nParamCount, strParamName) == 0);
+        if (bExecuteStatement)
+        {
+            std::cout << "Parameters bound successfully" << std::endl;
+        }
+        else
+        {
+            std::cerr << "Failed to bind parameters: " << mysql_stmt_error(m_pStatement) << std::endl;
+        }
+    }
+    return bExecuteStatement;
+}
+
+/** @copydoc CMySQL_Database::Execute() const */
+bool CMySQL_Database::Execute() const
+{
+    std::lock_guard<std::recursive_mutex> lock(m_pMutex);
+    // Stays false when no statement handle exists
+    bool bExecuteStatement = false;
+    if (m_pStatement != nullptr)
+    {
+        // Run the prepared statement with the currently bound parameters
+        bExecuteStatement = (mysql_stmt_execute(m_pStatement) == 0);
+        if (bExecuteStatement)
+        {
+            std::cout << mysql_stmt_affected_rows(m_pStatement) << " total affected row(s)" << std::endl;
+        }
+        else
+        {
+            std::cerr << "Failed to execute statement: " << mysql_stmt_error(m_pStatement) << std::endl;
+        }
     }
     return bExecuteStatement;
 }

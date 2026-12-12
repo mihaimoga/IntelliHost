@@ -205,9 +205,60 @@ public:
      */
     bool Execute(const std::string& strQuery, const unsigned int& nParamCount, MYSQL_BIND* pParamBind, const char** strParamName, std::vector<std::string>& strResult) const;
 
+    /**
+     * @brief Allocates a prepared-statement handle on the current connection.
+     *
+     * Part of the prepared-statement workflow: Create(), Prepare(), Bind(),
+     * Execute(), Delete().
+     *
+     * @return true if the handle was allocated, false otherwise.
+     */
+    bool Create();
+
+    /**
+     * @brief Closes and releases the prepared-statement handle.
+     *
+     * The handle is reset to nullptr even if closing fails.
+     *
+     * @return true if the statement was closed successfully, false otherwise.
+     */
+    bool Delete();
+
+    /**
+     * @brief Prepares an SQL statement on the handle allocated by Create().
+     *
+     * Failures are reported on std::cerr, not thrown.
+     *
+     * @param strStatement SQL text, which may contain named parameters.
+     * @return true if prepared; false if Create() was not called or preparing failed.
+     */
+    bool Prepare(const std::string& strStatement) const;
+
+    /**
+     * @brief Binds named parameters to the prepared statement.
+     *
+     * Failures are reported on std::cerr, not thrown.
+     *
+     * @param nParamCount  Number of entries in pParamBind and strParamName.
+     * @param pParamBind   Array of bind descriptors; must stay valid until Execute() returns.
+     * @param strParamName Array of parameter names matching pParamBind.
+     * @return true if bound; false if there is no statement or binding failed.
+     */
+    bool Bind(const unsigned int& nParamCount, MYSQL_BIND* pParamBind, const char** strParamName) const;
+
+    /**
+     * @brief Executes the prepared statement, logging the affected row count to std::cout.
+     *
+     * Failures are reported on std::cerr, not thrown.
+     *
+     * @return true if executed; false if there is no statement or execution failed.
+     */
+    bool Execute() const;
+
 protected:
     // Member variables
     MYSQL* m_pConnection;  ///< Native client handle; nullptr when not allocated.
+    MYSQL_STMT* m_pStatement; ///< Prepared-statement handle; nullptr when not allocated.
     bool m_bIsConnected;   ///< true only after a successful Connect().
     std::string m_strVersion; ///< Server version cached by Connect(); empty if unknown.
     mutable std::recursive_mutex m_pMutex; ///< Guards all members and serializes use of the handle.
