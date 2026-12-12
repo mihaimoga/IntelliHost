@@ -274,8 +274,8 @@ bool CMySQL_Database::Execute(const std::string &strQuery, const unsigned int &n
 
 /** @copydoc CMySQL_Database::Execute(const std::string&, const unsigned int&, MYSQL_BIND*, const char**, std::vector<std::string>&, std::function<bool()>&, std::function<bool()>&) */
 bool CMySQL_Database::Execute(const std::string& strStatement, const unsigned int& nParamCount, MYSQL_BIND* pParamBind, const char** strParamName, std::vector<std::string>& /*strResult*/,
-    std::function<bool()> &pfnBeforeCallback,
-    std::function<bool()> &pfnAfterCallback)
+    const std::function<bool()> &pfnBeforeCallback,
+    const std::function<bool()> &pfnAfterCallback)
 {
     std::lock_guard<std::recursive_mutex> lock(m_pMutex);
     // Stays false when not connected, so the caller can tell nothing was executed

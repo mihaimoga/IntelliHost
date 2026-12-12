@@ -235,8 +235,8 @@ public:
      *         successfully; false if allocation, preparing, binding or execution failed.
      */
     bool Execute(const std::string& strStatement, const unsigned int& nParamCount, MYSQL_BIND* pParamBind, const char** strParamName, std::vector<std::string>& strResult,
-        std::function<bool()>& pfnBeforeCallback,
-        std::function<bool()>& pfnAfterCallback);
+        const std::function<bool()>& pfnBeforeCallback,
+        const std::function<bool()>& pfnAfterCallback);
 
 protected:
     // Member variables
