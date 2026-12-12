@@ -301,30 +301,26 @@ bool CMySQL_Database::Execute(const std::string& strStatement, const unsigned in
                     if (bExecuteStatement)
                     {
                         std::cout << "Parameters bound successfully" << std::endl;
+                        // Run the prepared statement with the currently bound parameters
+                        bExecuteStatement = (mysql_stmt_execute(m_pStatement) == 0);
+                        if (bExecuteStatement)
+                        {
+                            std::cout << mysql_stmt_affected_rows(m_pStatement) << " total affected row(s)" << std::endl;
+                            // Optional hook for post-execution work (e.g. reading generated ids)
+                            if ((pfnAfterCallback != nullptr) && pfnAfterCallback())
+                            {
+                                std::cout << "Callback executed successfully" << std::endl;
+                            }
+                        }
+                        else
+                        {
+                            std::cerr << "Failed to execute statement: " << mysql_stmt_error(m_pStatement) << std::endl;
+                        }
                     }
                     else
                     {
                         std::cerr << "Failed to bind parameters: " << mysql_stmt_error(m_pStatement) << std::endl;
                     }
-                }
-            }
-
-            if (bExecuteStatement)
-            {
-                // Run the prepared statement with the currently bound parameters
-                bExecuteStatement = (mysql_stmt_execute(m_pStatement) == 0);
-                if (bExecuteStatement)
-                {
-                    std::cout << mysql_stmt_affected_rows(m_pStatement) << " total affected row(s)" << std::endl;
-                    // Optional hook for post-execution work (e.g. reading generated ids)
-                    if ((pfnAfterCallback != nullptr) && pfnAfterCallback())
-                    {
-                        std::cout << "Callback executed successfully" << std::endl;
-                    }
-                }
-                else
-                {
-                    std::cerr << "Failed to execute statement: " << mysql_stmt_error(m_pStatement) << std::endl;
                 }
             }
         }
