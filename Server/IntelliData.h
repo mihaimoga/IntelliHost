@@ -175,7 +175,7 @@ public:
      * @throws CMySQL_Exception if the server rejects the statement; the message
      *         holds the client library's error text.
      */
-    bool ExecuteStatement(const std::string& strQuery, std::vector<std::string>& strResult) const;
+    bool Execute(const std::string& strQuery, std::vector<std::string>& strResult) const;
 
     /**
      * @brief Executes a SQL statement after binding query attributes to it.
@@ -203,7 +203,7 @@ public:
      * @return The status of the last client call executed, or false if not connected.
      * @throws CMySQL_Exception if binding or sending the query is reported as failed.
      */
-    bool ExecuteStatement(const std::string& strQuery, const unsigned int& nParamCount, MYSQL_BIND* pParamBind, const char** strParamName, std::vector<std::string>& strResult) const;
+    bool Execute(const std::string& strQuery, const unsigned int& nParamCount, MYSQL_BIND* pParamBind, const char** strParamName, std::vector<std::string>& strResult) const;
 
 protected:
     // Member variables

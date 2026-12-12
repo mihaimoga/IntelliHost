@@ -463,7 +463,7 @@ namespace {
 			const char* strName[3] = { "user_id", "computer_id", "token" };
 			const unsigned int nParamCount = 3;
 			const std::string strQuery = "INSERT INTO `username` (`user_id`, `computer_id`, `last_updated`, `token`) VALUES (mysql_query_attribute_string('user_id'), mysql_query_attribute_string('computer_id'), NOW(), mysql_query_attribute_string('token'));";
-			if (pDatabase.ExecuteStatement(strQuery, nParamCount, pBind, strName, strResult))
+			if (pDatabase.Execute(strQuery, nParamCount, pBind, strName, strResult))
 				return true;
 		}
 		// A failed insert (e.g. duplicate user_id) is not fatal: the caller falls back to UpdateToken
@@ -511,7 +511,7 @@ namespace {
 			const char* strName[3] = { "user_id", "computer_id", "token" };
 			const unsigned int nParamCount = 3;
 			const std::string strQuery = "UPDATE `username` SET `computer_id` = mysql_query_attribute_string('computer_id'), `last_updated` = NOW(), `token` = mysql_query_attribute_string('token') WHERE `user_id` = mysql_query_attribute_string('user_id');";
-			if (pDatabase.ExecuteStatement(strQuery, nParamCount, pBind, strName, strResult))
+			if (pDatabase.Execute(strQuery, nParamCount, pBind, strName, strResult))
 				return true;
 		}
 		// A database error (e.g. unknown user or lost connection) is reported as false

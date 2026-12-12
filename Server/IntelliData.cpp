@@ -217,7 +217,7 @@ static void FetchAllResults(MYSQL* pConnection, std::vector<std::string>& strRes
 }
 
 /** @copydoc CMySQL_Database::ExecuteStatement() */
-bool CMySQL_Database::ExecuteStatement(const std::string &strQuery, std::vector<std::string>& strResult) const
+bool CMySQL_Database::Execute(const std::string &strQuery, std::vector<std::string>& strResult) const
 {
     std::lock_guard<std::recursive_mutex> lock(m_pMutex);
     // Stays false when not connected, so the caller can tell nothing was executed
@@ -241,7 +241,7 @@ bool CMySQL_Database::ExecuteStatement(const std::string &strQuery, std::vector<
 }
 
 /** @copydoc CMySQL_Database::ExecuteStatement(const std::string&, const unsigned int&, MYSQL_BIND*, const char**, std::vector<std::string>&) const */
-bool CMySQL_Database::ExecuteStatement(const std::string &strQuery, const unsigned int &nParamCount, MYSQL_BIND *pParamBind, const char **strParamName, std::vector<std::string> &strResult) const
+bool CMySQL_Database::Execute(const std::string &strQuery, const unsigned int &nParamCount, MYSQL_BIND *pParamBind, const char **strParamName, std::vector<std::string> &strResult) const
 {
     std::lock_guard<std::recursive_mutex> lock(m_pMutex);
     // Stays false when not connected, so the caller can tell nothing was executed
