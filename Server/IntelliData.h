@@ -35,7 +35,9 @@ IntelliHost. If not, see <http://www.opensource.org/licenses/gpl-3.0.html>*/
 #include <vector>
 
 /**
- * @brief Exception type carrying a MySQL/MariaDB error code.
+ * @brief Exception type carrying a MySQL/MariaDB error message.
+ *
+ * @note what() is not overridden; read the message with GetErrorMessage() or _strError.
  */
 class CMySQL_Exception : public std::exception
 {
@@ -209,7 +211,8 @@ public:
      * @brief Allocates a prepared-statement handle on the current connection.
      *
      * Part of the prepared-statement workflow: Create(), Prepare(), Bind(),
-     * Execute(), Delete().
+     * Execute(), Delete(). Calling it again without Delete() overwrites the
+     * previous handle, so pair every Create() with a Delete().
      *
      * @return true if the handle was allocated, false otherwise.
      */

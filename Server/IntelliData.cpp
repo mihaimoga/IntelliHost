@@ -273,8 +273,11 @@ bool CMySQL_Database::Execute(const std::string &strQuery, const unsigned int &n
 bool CMySQL_Database::Create()
 {
     std::lock_guard<std::recursive_mutex> lock(m_pMutex);
-    // Returns nullptr on out-of-memory; the caller sees that as false
-    m_pStatement = mysql_stmt_init(m_pConnection);
+    if (m_pStatement == nullptr)
+    {
+        // Returns nullptr on out-of-memory; the caller sees that as false
+        m_pStatement = mysql_stmt_init(m_pConnection);
+    }
     return (m_pStatement != nullptr);
 }
 
@@ -282,10 +285,13 @@ bool CMySQL_Database::Create()
 bool CMySQL_Database::Delete()
 {
     std::lock_guard<std::recursive_mutex> lock(m_pMutex);
-    // mysql_stmt_close returns 0 on success
-    bool bExecuteStatement = (mysql_stmt_close(m_pStatement) == 0);
-    // The handle is invalid after closing, whatever the outcome
-    m_pStatement = nullptr;
+    bool bExecuteStatement = false;
+    if (m_pStatement != nullptr)
+    {
+        // mysql_stmt_close returns 0 on success
+        bExecuteStatement = (mysql_stmt_close(m_pStatement) == 0);
+        m_pStatement = nullptr;
+    }
     return bExecuteStatement;
 }
 
@@ -301,7 +307,7 @@ bool CMySQL_Database::Prepare(const std::string& strStatement) const
         bExecuteStatement = (mysql_stmt_prepare(m_pStatement, strStatement.c_str(), strStatement.length()) == 0);
         if (bExecuteStatement)
         {
-            std::cout << mysql_stmt_param_count(m_pStatement) << "total parameter(s)" << std::endl;
+            std::cout << mysql_stmt_param_count(m_pStatement) << " total parameter(s)" << std::endl;
         }
         else
         {
