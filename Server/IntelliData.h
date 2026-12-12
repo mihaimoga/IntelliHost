@@ -33,6 +33,7 @@ IntelliHost. If not, see <http://www.opensource.org/licenses/gpl-3.0.html>*/
 #include <mutex>
 #include <string>
 #include <vector>
+#include <functional>
 
 /**
  * @brief Exception type carrying a MySQL/MariaDB error message.
@@ -208,55 +209,34 @@ public:
     bool Execute(const std::string& strQuery, const unsigned int& nParamCount, MYSQL_BIND* pParamBind, const char** strParamName, std::vector<std::string>& strResult) const;
 
     /**
-     * @brief Allocates a prepared-statement handle on the current connection.
+     * @brief Executes a prepared statement with named parameters and optional callbacks.
      *
-     * Part of the prepared-statement workflow: Create(), Prepare(), Bind(),
-     * Execute(), Delete(). Calling it again without Delete() overwrites the
-     * previous handle, so pair every Create() with a Delete().
+     * Prepares strStatement, then, while pfnBeforeCallback returns true, binds the
+     * parameters by name (mysql_stmt_bind_named_param()) so the caller can refill
+     * pParamBind on each iteration. Executes the statement, then invokes
+     * pfnAfterCallback. Failures are reported on std::cerr, not thrown. The
+     * statement handle is always closed before returning. Unlike the other
+     * overloads this one is non-const, and does not check the connected state;
+     * it must only be called on an open connection.
      *
-     * @return true if the handle was allocated, false otherwise.
+     * @note Result sets are not fetched; strResult is not modified.
+     * @note The result of closing the statement handle is ignored; the return
+     *       value reflects the last init/prepare/bind/execute step.
+     *
+     * @param strStatement      The SQL statement to prepare, with named placeholders.
+     * @param nParamCount       Number of entries in pParamBind and strParamName.
+     * @param pParamBind        Array of bind descriptors; must stay valid for the call.
+     * @param strParamName      Array of parameter names matching pParamBind.
+     * @param strResult         Currently unused.
+     * @param pfnBeforeCallback Called before each bind; return false to stop binding.
+     *                          Ignored if empty or nParamCount is 0.
+     * @param pfnAfterCallback  Called after a successful execution; may be empty.
+     * @return true if the statement was prepared, bound (if requested) and executed
+     *         successfully; false if allocation, preparing, binding or execution failed.
      */
-    bool Create();
-
-    /**
-     * @brief Closes and releases the prepared-statement handle.
-     *
-     * The handle is reset to nullptr even if closing fails.
-     *
-     * @return true if the statement was closed successfully, false otherwise.
-     */
-    bool Delete();
-
-    /**
-     * @brief Prepares an SQL statement on the handle allocated by Create().
-     *
-     * Failures are reported on std::cerr, not thrown.
-     *
-     * @param strStatement SQL text, which may contain named parameters.
-     * @return true if prepared; false if Create() was not called or preparing failed.
-     */
-    bool Prepare(const std::string& strStatement) const;
-
-    /**
-     * @brief Binds named parameters to the prepared statement.
-     *
-     * Failures are reported on std::cerr, not thrown.
-     *
-     * @param nParamCount  Number of entries in pParamBind and strParamName.
-     * @param pParamBind   Array of bind descriptors; must stay valid until Execute() returns.
-     * @param strParamName Array of parameter names matching pParamBind.
-     * @return true if bound; false if there is no statement or binding failed.
-     */
-    bool Bind(const unsigned int& nParamCount, MYSQL_BIND* pParamBind, const char** strParamName) const;
-
-    /**
-     * @brief Executes the prepared statement, logging the affected row count to std::cout.
-     *
-     * Failures are reported on std::cerr, not thrown.
-     *
-     * @return true if executed; false if there is no statement or execution failed.
-     */
-    bool Execute() const;
+    bool Execute(const std::string& strStatement, const unsigned int& nParamCount, MYSQL_BIND* pParamBind, const char** strParamName, std::vector<std::string>& strResult,
+        std::function<bool()>& pfnBeforeCallback,
+        std::function<bool()>& pfnAfterCallback);
 
 protected:
     // Member variables
