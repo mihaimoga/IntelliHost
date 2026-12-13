@@ -19,10 +19,11 @@ target_include_directories(IntelliHostClient PRIVATE
 )
 
 find_package(OpenSSL REQUIRED)
-target_link_libraries(IntelliHostClient PRIVATE OpenSSL::SSL OpenSSL::Crypto)
 
 if(WIN32)
-    target_link_libraries(IntelliHostClient PRIVATE ws2_32 secur32)
+    target_link_libraries(IntelliHostClient PRIVATE OpenSSL::SSL OpenSSL::Crypto ws2_32 secur32)
+else ()
+    target_link_libraries(IntelliHostClient PRIVATE OpenSSL::SSL OpenSSL::Crypto)
 endif()
 
 target_compile_options(IntelliHostClient PRIVATE
