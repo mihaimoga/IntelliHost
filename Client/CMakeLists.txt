@@ -5,6 +5,7 @@ project(IntelliHostClient LANGUAGES CXX)
 set(INTELLIHOST_SOURCES
     IntelliHost.cpp
     SocketSTL.cpp
+    SocketSSL.cpp
     tinyxml2.cpp
     SHA256.cpp
 )
@@ -16,6 +17,9 @@ target_compile_features(IntelliHostClient PRIVATE cxx_std_26)
 target_include_directories(IntelliHostClient PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
 )
+
+find_package(OpenSSL REQUIRED)
+target_link_libraries(IntelliHostClient PRIVATE OpenSSL::SSL OpenSSL::Crypto)
 
 if(WIN32)
     target_link_libraries(IntelliHostClient PRIVATE ws2_32 secur32)
