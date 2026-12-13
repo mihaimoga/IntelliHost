@@ -13,11 +13,13 @@ IntelliHost is a simpler, flexible, lower-cost SharePoint alternative. It consis
 | `Server/IntelliDemo.cpp` | Standalone MySQL demo (prints `SELECT VERSION(), NOW()` using `IntelliHost.xml`); not built by CMake |
 | `IntelliHost.sql` | MySQL schema (`username`, `filename`, `filedata`) |
 
-Both programs build on Linux and Windows and share `SocketSTL` (cross-platform socket wrapper), `tinyxml2` (configuration) and `SHA256` from `Client/`. The server also contains `IntelliData` (MySQL wrapper).
+Both programs build on Linux and Windows and share `SocketSTL` (cross-platform socket wrapper), `SocketSSL` (OpenSSL TLS socket), `tinyxml2` (configuration) and `SHA256` from `Client/`. The server also contains `IntelliData` (MySQL wrapper).
+
+`CSocketSSL` (`Client/SocketSSL.h`) subclasses `CSocketSTL` with the same interface and adds TLS: the client handshake (SNI, host name or IP verification, TLS 1.2 minimum) runs in `Connect`/`CreateAndConnect`, the server handshake in `Accept` after `LoadCertificate`; `LoadCABundle` and `SetVerifyPeer` control peer verification. It is compiled and linked into both programs, but **the client and server still communicate over plain `CSocketSTL`**; TLS is not yet enabled in the protocol.
 
 ## Building
 
-Requires CMake 3.25+, a C++26-capable compiler (GCC or Clang on Linux, MSVC on Windows) and, for the server, the MySQL client library and headers (`mysql.h`, `libmysqlclient`). Token storage needs a MySQL server and client library **8.0.23 or later** with the `query_attributes` component (see [Database](#database)); MariaDB is not supported for it.
+Requires CMake 3.25+, a C++26-capable compiler (GCC or Clang on Linux, MSVC on Windows), OpenSSL (headers and libraries, found by CMake's `find_package(OpenSSL)`; required by both programs) and, for the server, the MySQL client library and headers (`mysql.h`, `libmysqlclient`). Token storage needs a MySQL server and client library **8.0.23 or later** with the `query_attributes` component (see [Database](#database)); MariaDB is not supported for it.
 
 ```sh
 cmake -S . -B build
@@ -114,7 +116,7 @@ The server logs client connections and disconnections (with peer address and por
 
 `IntelliHost.sql` (re)creates the MySQL tables `username` (user, machine and token, with unique indexes on `user_id` and `token`), `filename` (file path, size, owner and SHA-256) and `filedata` (file content). Running it drops any existing tables with those names. The server connects using the settings in `IntelliHost.xml` for each token request and currently only uses `username`; database errors are logged to stderr as `MySQL Error:`.
 
-The server's MySQL access goes through `Server/IntelliData.h`: `CMySQL_Database` is a thin RAII, non-copyable wrapper around one connection (thread-safe: every method is serialized by an internal recursive mutex; the server still opens one per request) offering `Connect` (enables autocommit), `Close`, `IsConnected`, `GetVersion`, `SetAutoCommit`, `Commit`, `Rollback` and two `Execute` overloads (plain, and with bound query attributes). Failures are thrown as `CMySQL_Exception`, which carries the client library's error text. Token storage uses the attribute overload, which requires:
+The server's MySQL access goes through `Server/IntelliData.h`: `CMySQL_Database` is a thin RAII, non-copyable wrapper around one connection (thread-safe: every method is serialized by an internal recursive mutex; the server still opens one per request) offering `Connect` (enables autocommit), `Close`, `IsConnected`, `GetVersion`, `SetAutoCommit`, `Commit`, `Rollback` and three `Execute` overloads: plain, with bound query attributes, and a non-const prepared-statement form taking named parameters plus optional before/after callbacks (it reports failures on stderr instead of throwing, does not fetch result sets, and is not used by the server yet). Failures of the other methods are thrown as `CMySQL_Exception`, which carries the client library's error text. Token storage uses the query-attribute overload, which requires:
 
 - MySQL server and client library 8.0.23 or later (not MariaDB);
 - the component installed once by an administrator: `INSTALL COMPONENT 'file://component_query_attributes';`
