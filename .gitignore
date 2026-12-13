@@ -356,3 +356,6 @@ MigrationBackup/
 
 # JetBrains IDE
 .idea/
+
+# XML files
+*.xml
