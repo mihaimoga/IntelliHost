@@ -811,6 +811,11 @@ int main(const int nArgc, char* ppszArgv[])
 	{
 		std::filesystem::path strLocalFile = std::filesystem::absolute(cmdLine._strInputFile);
 		// std::cout << "LocalFile: " << strLocalFile << std::endl;
+		if (!std::filesystem::exists(strLocalFile))
+		{
+			std::cerr << "Error: local file " << strLocalFile << " does not exist!" << std::endl;
+			return EXIT_FAILURE;
+		}
 
 		std::string strRemoteFile = cmdLine._strOutputFolder;
 		strRemoteFile = ReplaceAll(strRemoteFile, "\\", "/");
@@ -830,6 +835,11 @@ int main(const int nArgc, char* ppszArgv[])
 	{
 		std::filesystem::path strLocalFile = std::filesystem::absolute(cmdLine._strInputFile);
 		// std::cout << "LocalFile: " << strLocalFile << std::endl;
+		if (!std::filesystem::exists(strLocalFile))
+		{
+			std::cerr << "Error: local file " << strLocalFile << " does not exist!" << std::endl;
+			return EXIT_FAILURE;
+		}
 
 		std::string strRemoteFile = cmdLine._strOutputFolder;
 		strRemoteFile = ReplaceAll(strRemoteFile, "\\", "/");
