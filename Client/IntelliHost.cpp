@@ -24,11 +24,13 @@ IntelliHost. If not, see <http://www.opensource.org/licenses/gpl-3.0.html>*/
 #include <cstdlib>
 #include <cstring>
 #include <ctime>
+#include <filesystem>
 #include <iostream>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
+#include <openssl/lhash.h>
 
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
@@ -73,9 +75,9 @@ namespace {
 	/// @brief Application version numbers.
 	enum Version
 	{
-		MAJOR_VERSION = 0, ///< Major version number.
+		MAJOR_VERSION = 1, ///< Major version number.
 		MINOR_VERSION = 0, ///< Minor version number.
-		REVISION = 1       ///< Revision number.
+		REVISION = 0       ///< Revision number.
 	};
 
 	/// @brief Characters accepted in a numeric port.
@@ -622,6 +624,16 @@ namespace {
 		// TRACE(_T("WriteBuffer: %s\n"), ((ACK == nReturn) ? _T("true") : _T("false")));
 		return (ACK == nReturn);
 	}
+
+	std::string ReplaceAll(std::string str, const std::string& from, const std::string& to)
+	{
+		size_t start_pos = 0;
+		while((start_pos = str.find(from, start_pos)) != std::string::npos) {
+			str.replace(start_pos, from.length(), to);
+			start_pos += to.length(); // Handles case where 'to' is a substring of 'from'
+		}
+		return str;
+	}
 } // namespace
 
 /// @brief Program entry point.
@@ -792,6 +804,63 @@ int main(const int nArgc, char* ppszArgv[])
 				return EXIT_FAILURE;
 			}
 		}
+		std::cout << "Operation completed in " << duration_cast<milliseconds>(high_resolution_clock::now() - timeNow).count() << " milliseconds" << std::endl;
+		return EXIT_SUCCESS;
+	}
+	else if (std::string_view(ppszArgv[1]) == "--download")
+	{
+		std::filesystem::path strLocalFile = std::filesystem::absolute(cmdLine._strInputFile);
+		// std::cout << "LocalFile: " << strLocalFile << std::endl;
+
+		std::string strRemoteFile = cmdLine._strOutputFolder;
+		strRemoteFile = ReplaceAll(strRemoteFile, "\\", "/");
+		if (strRemoteFile[1] == ':')
+			strRemoteFile = strRemoteFile.substr(2);
+		if ((std::filesystem::is_directory(strRemoteFile)) ||
+			strRemoteFile[strRemoteFile.size() - 1] == '/')
+			strRemoteFile = strRemoteFile / strLocalFile.filename();
+		// std::cout << "RemoteFile: " << strRemoteFile << std::endl;
+
+		std::cout << "Downloading " << strRemoteFile << " to " << strLocalFile << "..." << std::endl;
+
+		std::cout << "Operation completed in " << duration_cast<milliseconds>(high_resolution_clock::now() - timeNow).count() << " milliseconds" << std::endl;
+		return EXIT_SUCCESS;
+	}
+	else if (std::string_view(ppszArgv[1]) == "--upload")
+	{
+		std::filesystem::path strLocalFile = std::filesystem::absolute(cmdLine._strInputFile);
+		// std::cout << "LocalFile: " << strLocalFile << std::endl;
+
+		std::string strRemoteFile = cmdLine._strOutputFolder;
+		strRemoteFile = ReplaceAll(strRemoteFile, "\\", "/");
+		if (strRemoteFile[1] == ':')
+			strRemoteFile = strRemoteFile.substr(2);
+		if ((std::filesystem::is_directory(strRemoteFile)) ||
+			strRemoteFile[strRemoteFile.size() - 1] == '/')
+			strRemoteFile = strRemoteFile / strLocalFile.filename();
+		// std::cout << "RemoteFile: " << strRemoteFile << std::endl;
+
+		std::cout << "Uploading " << strLocalFile << " to " << strRemoteFile << "..." << std::endl;
+
+		std::cout << "Operation completed in " << duration_cast<milliseconds>(high_resolution_clock::now() - timeNow).count() << " milliseconds" << std::endl;
+		return EXIT_SUCCESS;
+	}
+	else if (std::string_view(ppszArgv[1]) == "--delete")
+	{
+		std::filesystem::path strLocalFile = std::filesystem::absolute(cmdLine._strInputFile);
+		// std::cout << "LocalFile: " << strLocalFile << std::endl;
+
+		std::string strRemoteFile = cmdLine._strOutputFolder;
+		strRemoteFile = ReplaceAll(strRemoteFile, "\\", "/");
+		if (strRemoteFile[1] == ':')
+			strRemoteFile = strRemoteFile.substr(2);
+		if ((std::filesystem::is_directory(strRemoteFile)) ||
+			strRemoteFile[strRemoteFile.size() - 1] == '/')
+			strRemoteFile = strRemoteFile / strLocalFile.filename();
+		// std::cout << "RemoteFile: " << strRemoteFile << std::endl;<<
+
+		std::cout << "Deleting " << strRemoteFile << "..." << std::endl;
+
 		std::cout << "Operation completed in " << duration_cast<milliseconds>(high_resolution_clock::now() - timeNow).count() << " milliseconds" << std::endl;
 		return EXIT_SUCCESS;
 	}
